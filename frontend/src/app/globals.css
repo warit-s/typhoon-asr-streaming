@@ -1,0 +1,254 @@
+@import "tailwindcss";
+
+@theme {
+  /* ---- Typhoon dark palette ---- */
+  --color-void: #0b0a1c;
+  --color-void-2: #141133;
+  --color-panel: #1c1740;
+  --color-hairline: #322b5c;
+
+  --color-violet: #7d76e6;
+  --color-violet-light: #b18cf0;
+  --color-cerulean: #7cb0d6;
+  --color-pink: #e6a7d0;
+  --color-peach: #f0bfa9;
+
+  --color-good: #4ade9a;
+  --color-bad: #f2678a;
+  --color-ink: #f7f5ff;
+  --color-muted: #b3add4;
+  --color-faint: #8a83b0;
+
+  --font-display: var(--font-display), system-ui, sans-serif;
+  --font-body: var(--font-body), system-ui, sans-serif;
+  --font-thai: var(--font-thai), system-ui, sans-serif;
+  --font-logo: var(--font-logo), system-ui, sans-serif;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  /* global content scale — shrinks every rem-based size/spacing by 15%
+     while leaving vh-based layout & scroll math untouched */
+  font-size: 85%;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---- Lenis smooth scroll ---- */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
+/* huge translucent numeral used as a background depth layer */
+.ghost-num {
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 0.8;
+  color: transparent;
+  -webkit-text-stroke: 1.5px color-mix(in srgb, var(--color-violet-light) 22%, transparent);
+  user-select: none;
+}
+
+body {
+  background:
+    radial-gradient(ellipse 90% 60% at 50% -10%, #1d1747 0%, transparent 60%),
+    radial-gradient(ellipse 70% 50% at 100% 0%, #241a3f 0%, transparent 55%),
+    linear-gradient(180deg, #100d24 0%, #0b0a1c 100%);
+  background-attachment: fixed;
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  line-height: 1.55;
+  letter-spacing: -0.01em;
+  overflow-x: hidden;
+}
+
+/* ---------- reusable surfaces ---------- */
+.glass {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-panel) 72%, transparent),
+    color-mix(in srgb, var(--color-void-2) 62%, transparent)
+  );
+  border: 1px solid color-mix(in srgb, var(--color-violet-light) 14%, transparent);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+
+.glass-hover {
+  transition: border-color 0.25s ease, transform 0.2s ease, box-shadow 0.25s ease;
+}
+.glass-hover:hover {
+  border-color: color-mix(in srgb, var(--color-violet-light) 42%, transparent);
+  box-shadow: 0 12px 44px -14px color-mix(in srgb, var(--color-violet) 55%, transparent);
+}
+
+.gradient-text {
+  background: linear-gradient(100deg, #b18cf0 0%, #7d76e6 32%, #7cb0d6 60%, #f0bfa9 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.gradient-border {
+  position: relative;
+}
+.gradient-border::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(130deg, #b18cf0, #7d76e6 40%, #f0bfa9 78%, transparent 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* ---- warm gradient + glow for badges, numbers & frames ---- */
+.glow-badge {
+  background-image: linear-gradient(120deg, #b18cf0 0%, #7d76e6 42%, #f0bfa9 100%);
+  box-shadow:
+    0 0 18px -2px color-mix(in srgb, #f0bfa9 60%, transparent),
+    0 6px 22px -8px color-mix(in srgb, #7d76e6 70%, transparent);
+}
+.glow-warm {
+  box-shadow:
+    0 0 26px -6px color-mix(in srgb, #f0bfa9 55%, transparent),
+    0 0 46px -14px color-mix(in srgb, #7d76e6 55%, transparent);
+}
+.text-gradient-warm {
+  background: linear-gradient(110deg, #b18cf0 0%, #7d76e6 45%, #f0bfa9 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ---------- ambient background ---------- */
+.aurora {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.aurora-grid {
+  position: absolute;
+  top: -20%;
+  left: 0;
+  right: 0;
+  height: 140%;
+  background-image: radial-gradient(
+      circle at 1px 1px,
+      color-mix(in srgb, var(--color-violet-light) 9%, transparent) 1px,
+      transparent 0
+    );
+  background-size: 34px 34px;
+  mask-image: radial-gradient(ellipse 90% 55% at 50% 20%, #000 25%, transparent 72%);
+}
+.blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.45;
+  animation: float 18s ease-in-out infinite;
+}
+
+/* ---------- keyframes ---------- */
+@keyframes float {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(46px, -34px) scale(1.09); }
+  66% { transform: translate(-34px, 28px) scale(0.94); }
+}
+/* bold, directional glide used only on the splash screen — a single clean
+   diagonal sweep back and forth (alternate) rather than a random wander */
+.splash-blob {
+  filter: blur(60px);
+  opacity: 0.6;
+  animation-name: splashDrift;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+}
+@keyframes splashDrift {
+  from { transform: translate(-160px, -90px) scale(1);    opacity: 0.5; }
+  to   { transform: translate(160px, 90px) scale(1.28);   opacity: 0.85; }
+}
+@keyframes eq {
+  0%, 100% { height: 22%; }
+  50% { height: 92%; }
+}
+@keyframes blink {
+  50% { opacity: 0; }
+}
+@keyframes pulseDot {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-good) 55%, transparent); }
+  70% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--color-good) 0%, transparent); }
+  100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-good) 0%, transparent); }
+}
+@keyframes shimmer {
+  100% { background-position: -200% 0; }
+}
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes tokenIn {
+  from { opacity: 0; transform: translateY(4px); filter: blur(2px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+
+.animate-fadeUp { animation: fadeUp 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.animate-eq { animation: eq 0.9s ease-in-out infinite; }
+.animate-blink { animation: blink 1s steps(2) infinite; }
+.animate-pulseDot { animation: pulseDot 1.4s infinite; }
+.animate-tokenIn { animation: tokenIn 0.28s ease both; }
+
+.shimmer-text {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--color-muted) 28%, transparent) 25%,
+    color-mix(in srgb, var(--color-violet-light) 60%, transparent) 50%,
+    color-mix(in srgb, var(--color-muted) 28%, transparent) 75%
+  );
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 1.6s linear infinite;
+}
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--color-void); }
+::-webkit-scrollbar-thumb {
+  background: var(--color-hairline);
+  border-radius: 999px;
+  border: 2px solid var(--color-void);
+}
+::-webkit-scrollbar-thumb:hover { background: var(--color-violet); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

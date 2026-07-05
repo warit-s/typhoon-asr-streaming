@@ -1,0 +1,23 @@
+# Large model + LM artifacts (track with git-lfs or distribute out of band)
+*.nemo
+*.arpa
+models/*.nemo
+fusion/ngram/*.nemo
+fusion/ngram/*.arpa
+
+# Caches / scratch
+.cache/
+__pycache__/
+*.pyc
+.triton_cache/
+
+# Eval outputs and streaming work dirs
+results/*.md
+data/corpora/*.jsonl
+*.out
+*.err
+*.log
+
+# keep the empty dirs
+!results/.gitkeep
+!data/corpora/.gitkeep

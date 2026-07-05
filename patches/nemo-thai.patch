@@ -1,0 +1,98 @@
+diff --git a/examples/asr/speech_to_text_finetune.py b/examples/asr/speech_to_text_finetune.py
+index efb106c..a397aae 100644
+--- a/examples/asr/speech_to_text_finetune.py
++++ b/examples/asr/speech_to_text_finetune.py
+@@ -126,7 +126,28 @@ def check_vocabulary(asr_model: ASRModel, cfg: DictConfig) -> ASRModel:
+         asr_model: ASRModel instance with updated decoder and vocabulary
+     """
+     if hasattr(cfg.model.tokenizer, 'update_tokenizer') and cfg.model.tokenizer.update_tokenizer:
+-        if hasattr(cfg.model.char_labels, 'update_labels') and cfg.model.char_labels.update_labels:
++        if cfg.model.tokenizer.get('type', None) == 'agg':
++            # Aggregate ("extend") tokenizer: combine several monolingual tokenizers into one.
++            # The AggregateTokenizer routes by the manifest 'lang' field and concatenates the
++            # sub-vocabs (union size = sum of sub-tokenizer vocab sizes). Provide either a full
++            # cfg.model.tokenizer.langs mapping, OR scalar params (agg_base_*/agg_thai_*) which
++            # avoid hyphenated Hydra keys like 'th-TH'. NOTE: change_vocabulary reinitializes
++            # decoder+joint to the union size (it does NOT preserve old rows).
++            tk = cfg.model.tokenizer
++            if tk.get('langs', None) is not None:
++                langs = OmegaConf.to_container(tk.langs, resolve=True)
++            else:
++                langs = {
++                    str(tk.agg_base_lang): {'dir': str(tk.agg_base_dir), 'type': 'bpe'},
++                    str(tk.agg_thai_lang): {'dir': str(tk.agg_thai_dir), 'type': 'bpe'},
++                }
++            agg_cfg = OmegaConf.create({'type': 'agg', 'langs': langs})
++            asr_model.change_vocabulary(new_tokenizer_dir=agg_cfg, new_tokenizer_type='agg')
++            logging.warning(
++                f"Updated to AGGREGATE tokenizer; langs={list(langs.keys())}. "
++                "Decoder/joint were reinitialized to the union vocabulary."
++            )
++        elif hasattr(cfg.model, 'char_labels') and cfg.model.char_labels.get('update_labels', False):
+             raise ValueError(
+                 "Both `model.tokenizer.update_tokenizer` and `model.char_labels.update_labels` cannot be passed together"
+             )
+@@ -216,6 +237,35 @@ def main(cfg):
+     # Setup Optimizer
+     asr_model.setup_optimization(cfg.model.optim)
+ 
++    # When init_from_nemo_model is used, the model is rebuilt from the checkpoint's own
++    # config (see get_base_model -> restore_from), so ++model.* overrides such as use_cer
++    # are otherwise silently ignored. Re-apply use_cer here so the logged WER metric
++    # becomes CER (correct for languages without word-level whitespace, e.g. Thai).
++    # The joint's fused WER references the same metric object, so this propagates there too.
++    if cfg.model.get('use_cer', None) is not None:
++        asr_model.wer.use_cer = bool(cfg.model.use_cer)
++        logging.info(f"Set asr_model.wer.use_cer = {asr_model.wer.use_cer} (post-restore override)")
++
++    # Override RNNT FastEmit regularization post-restore. fastemit_lambda lives in the
++    # loss config (ignored by ++model.* on restore), and change_vocabulary rebuilds the
++    # loss with the default 0.0 -> so this is the only way to actually set it. Raising it
++    # penalizes the blank/emission-delay path, countering blank-dominance (the model
++    # ranking <blank> above every token in greedy decode -> empty output).
++    if cfg.model.get('fastemit_lambda', None) is not None:
++        from nemo.collections.asr.losses.rnnt import RNNTLoss
++        fe = float(cfg.model.fastemit_lambda)
++        num_classes = asr_model.joint.num_classes_with_blank - 1
++        reduction = getattr(asr_model.loss, 'reduction', 'mean_batch')
++        asr_model.loss = RNNTLoss(
++            num_classes=num_classes,
++            reduction=reduction,
++            loss_name='warprnnt_numba',
++            loss_kwargs={'fastemit_lambda': fe, 'clamp': -1.0},
++        )
++        if getattr(asr_model.joint, 'fuse_loss_wer', False):
++            asr_model.joint.set_loss(asr_model.loss)
++        logging.info(f"Set RNNT loss fastemit_lambda = {fe} (post-restore override)")
++
+     # Setup SpecAug
+     if hasattr(cfg.model, 'spec_augment') and cfg.model.spec_augment is not None:
+         asr_model.spec_augment = ASRModel.from_config_dict(cfg.model.spec_augment)
+diff --git a/nemo/collections/asr/models/rnnt_bpe_models_prompt.py b/nemo/collections/asr/models/rnnt_bpe_models_prompt.py
+index 9c3ca87..80166f8 100644
+--- a/nemo/collections/asr/models/rnnt_bpe_models_prompt.py
++++ b/nemo/collections/asr/models/rnnt_bpe_models_prompt.py
+@@ -407,7 +407,10 @@ class EncDecRNNTBPEModelWithPrompt(PromptStreamingMixin, EncDecRNNTBPEModel, ASR
+                 )
+                 _, scores, words = self.wer.compute()
+                 self.wer.reset()
+-                tensorboard_logs.update({'training_batch_wer': scores.float() / words})
++                # Log key reflects the actual metric: CER when use_cer=True (correct for
++                # Thai, which has no word-level whitespace), else WER.
++                _train_metric_key = 'training_batch_cer' if self.wer.use_cer else 'training_batch_wer'
++                tensorboard_logs.update({_train_metric_key: scores.float() / words})
+ 
+         else:
+             if (sample_id + 1) % log_every_n_steps == 0:
+@@ -435,7 +438,10 @@ class EncDecRNNTBPEModelWithPrompt(PromptStreamingMixin, EncDecRNNTBPEModel, ASR
+             }
+ 
+             if compute_wer:
+-                tensorboard_logs.update({'training_batch_wer': wer})
++                # Log key reflects the actual metric: CER when use_cer=True (correct for
++                # Thai, which has no word-level whitespace), else WER.
++                _train_metric_key = 'training_batch_cer' if self.wer.use_cer else 'training_batch_wer'
++                tensorboard_logs.update({_train_metric_key: wer})
+ 
+         self.log_dict(tensorboard_logs)
+ 

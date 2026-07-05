@@ -1,0 +1,22 @@
+diff --git a/nemo/collections/asr/parts/submodules/ngram_lm/constants.py b/nemo/collections/asr/parts/submodules/ngram_lm/constants.py
+index 1b7c5d8..bfb8b29 100644
+--- a/nemo/collections/asr/parts/submodules/ngram_lm/constants.py
++++ b/nemo/collections/asr/parts/submodules/ngram_lm/constants.py
+@@ -12,4 +12,4 @@
+ # See the License for the specific language governing permissions and
+ # limitations under the License.
+ 
+-DEFAULT_TOKEN_OFFSET = 100  # Default token offset for building ARPA LM
++DEFAULT_TOKEN_OFFSET = 13000  # Thai aggregate (15k) vocab: avoid Unicode-whitespace ARPA corruption
+diff --git a/nemo/collections/asr/parts/submodules/ngram_lm/kenlm_utils.py b/nemo/collections/asr/parts/submodules/ngram_lm/kenlm_utils.py
+index a38a6ab..380532e 100644
+--- a/nemo/collections/asr/parts/submodules/ngram_lm/kenlm_utils.py
++++ b/nemo/collections/asr/parts/submodules/ngram_lm/kenlm_utils.py
+@@ -43,6 +43,7 @@ SUPPORTED_MODELS = {
+     'EncDecCTCModelBPE': 'subword',
+     'EncDecCTCModel': 'char',
+     'EncDecRNNTBPEModel': 'subword',
++    'EncDecRNNTBPEModelWithPrompt': 'subword',  # Thai 0.6b prompt model: build a subword (not char) n-gram
+     'EncDecRNNTModel': 'char',
+     'EncDecHybridRNNTCTCBPEModel': 'subword',
+     'EncDecHybridRNNTCTCModel': 'char',

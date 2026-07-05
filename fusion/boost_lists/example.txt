@@ -1,0 +1,14 @@
+# Example phrase boost word list (one phrase per line, UTF-8)
+# English code-switched terms and named entities common in TVSpeech
+# Portable across models — only the compiled GPUBoostingTreeModel is model-specific.
+
+GDP
+IMF
+ASEAN
+NATO
+WHO
+APEC
+กระทรวงการคลัง
+กระทรวงต่างประเทศ
+ธนาคารแห่งประเทศไทย
+ตลาดหลักทรัพย์

@@ -1,0 +1,30 @@
+# Runtime libs for inference, streaming, shallow fusion, eval, and the demo.
+#
+# NeMo itself is NOT pip-installed here — use the pinned source checkout (commit 907edfd) so the
+# cache-aware streaming script + EncDecRNNTBPEModelWithPrompt + GPU n-gram/boosting fusion are
+# available. See README.md "Environment" and docs/HOSTING.md. Install PyTorch (matching your CUDA)
+# first, e.g.:
+#   pip install torch==2.6.0+cu124 --index-url https://download.pytorch.org/whl/cu124
+
+nemo_toolkit[asr]==2.8.0rc0    # or `pip install -e $NEMO_ROOT` for the patched editable checkout
+
+# Thai NLP (normalization: NFC + mai-yamok expansion, used by eval scoring)
+pythainlp>=5.1.0
+
+# Audio / data
+soundfile>=0.12.1
+librosa>=0.10.0
+torchaudio                     # live-mic resampling in the demo's StreamingSession
+datasets>=3.0.0                # eval/stream_eval.py pulls TVSpeech test set from the HF Hub
+
+# Shallow fusion (n-gram build only; not needed to *apply* the shipped n-grams)
+kenlm                          # Python bindings; KenLM binaries compiled separately (see scripts)
+
+# Demo
+gradio>=5.0.0
+
+# Utilities
+omegaconf>=2.3.0
+huggingface_hub>=0.23.0
+numpy
+tqdm
