@@ -45,13 +45,13 @@ enabling fusion changes RTF by <3%.
 Two FastConformer-Transducer models with cache-aware streaming encoders, plus their
 paired 4-gram fusion LMs (sub-word, tokenizer-locked), on Hugging Face:
 
-| | [`typhoon-asr-streaming-115m`](https://huggingface.co/Warit/typhoon-asr-streaming-115m) | [`typhoon-asr-streaming-nemotron-0.6b`](https://huggingface.co/Warit/typhoon-asr-streaming-nemotron-0.6b) |
+| | [`typhoon-asr-streaming-115m`](https://huggingface.co/typhoon-ai/typhoon-asr-streaming-115m) | [`typhoon-asr-streaming-nemotron-0.6b`](https://huggingface.co/typhoon-ai/typhoon-asr-streaming-nemotron-0.6b) |
 |---|---|---|
 | Params | 115M | 0.6B (**best accuracy, default**) |
 | Lineage | converted from [Typhoon ASR Real-time](https://huggingface.co/scb10x/typhoon-asr-realtime) (full-context → cache-aware) | adapted from NVIDIA Nemotron streaming ASR + extended Thai tokenizer |
 | Tokenizer | single 2048 Thai BPE | aggregate 15,135 (multilingual + Thai) |
 | Prompt | none | **`target_lang="th-TH"` required** |
-| Paired n-gram | [`…-115m-ngram`](https://huggingface.co/Warit/typhoon-asr-streaming-115m-ngram) (`.arpa`) | [`…-0.6b-ngram`](https://huggingface.co/Warit/typhoon-asr-streaming-nemotron-0.6b-ngram) (`.nemo`) |
+| Paired n-gram | [`…-115m-ngram`](https://huggingface.co/typhoon-ai/typhoon-asr-streaming-115m-ngram) (`.arpa`) | [`…-0.6b-ngram`](https://huggingface.co/typhoon-ai/typhoon-asr-streaming-nemotron-0.6b-ngram) (`.nemo`) |
 
 Place the downloaded checkpoints in `models/` and the n-grams in `fusion/ngram/`
 (`./setup.sh` verifies the layout); the demo and server can also pull the acoustic

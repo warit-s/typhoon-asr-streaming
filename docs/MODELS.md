@@ -1,11 +1,11 @@
 # Model Catalog — Hugging Face releases
 
-All artifacts are released under the Hugging Face namespace **`Warit/`**. There are
+All artifacts are released under the Hugging Face namespace **`typhoon-ai/`**. There are
 **four** repos: two ASR acoustic models and two paired n-gram fusion language models.
 
 ## 1. ASR acoustic models
 
-### `Warit/typhoon-asr-streaming-115m`
+### `typhoon-ai/typhoon-asr-streaming-115m`
 | Field | Value |
 |---|---|
 | File | `typhoon-asr-streaming-115m.nemo` (~0.46 GB) |
@@ -19,7 +19,7 @@ All artifacts are released under the Hugging Face namespace **`Warit/`**. There 
 | Best streaming CER (TVSpeech @1040 ms) | 19.4% |
 | Use when | low latency / low cost; English code-switch is light |
 
-### `Warit/typhoon-asr-streaming-nemotron-0.6b`  ← best accuracy (default)
+### `typhoon-ai/typhoon-asr-streaming-nemotron-0.6b`  ← best accuracy (default)
 | Field | Value |
 |---|---|
 | File | `typhoon-asr-streaming-nemotron-0.6b.nemo` (~2.56 GB) |
@@ -38,7 +38,7 @@ All artifacts are released under the Hugging Face namespace **`Warit/`**. There 
 Each n-gram is a **4-gram over sub-word tokens** and works **only** with its matching ASR
 model's tokenizer. Built from training-domain + synthetic-keyword text (no evaluation data).
 
-### `Warit/typhoon-asr-streaming-115m-ngram`
+### `typhoon-ai/typhoon-asr-streaming-115m-ngram`
 | Field | Value |
 |---|---|
 | File | `ngram_4gram_bpe2048.arpa` (~2.70 GB, KenLM ARPA) |
@@ -46,7 +46,7 @@ model's tokenizer. Built from training-domain + synthetic-keyword text (no evalu
 | Pairs with | `typhoon-asr-streaming-115m` |
 | Load at inference | point `greedy.ngram_lm_model` at the `.arpa` |
 
-### `Warit/typhoon-asr-streaming-nemotron-0.6b-ngram`
+### `typhoon-ai/typhoon-asr-streaming-nemotron-0.6b-ngram`
 | Field | Value |
 |---|---|
 | File | `ngram_4gram_agg.nemo` (~2.40 GB, NeMo `NGramGPULanguageModel` binary) |
@@ -64,16 +64,16 @@ model's tokenizer. Built from training-domain + synthetic-keyword text (no evalu
 from huggingface_hub import snapshot_download
 
 for repo in [
-    "Warit/typhoon-asr-streaming-115m",
-    "Warit/typhoon-asr-streaming-nemotron-0.6b",
-    "Warit/typhoon-asr-streaming-115m-ngram",
-    "Warit/typhoon-asr-streaming-nemotron-0.6b-ngram",
+    "typhoon-ai/typhoon-asr-streaming-115m",
+    "typhoon-ai/typhoon-asr-streaming-nemotron-0.6b",
+    "typhoon-ai/typhoon-asr-streaming-115m-ngram",
+    "typhoon-ai/typhoon-asr-streaming-nemotron-0.6b-ngram",
 ]:
     path = snapshot_download(repo_id=repo)
     print(repo, "->", path)
 ```
 
-`huggingface-cli download Warit/<repo> --local-dir <dir>` works too. Place the acoustic
+`huggingface-cli download typhoon-ai/<repo> --local-dir <dir>` works too. Place the acoustic
 models in `models/` and the n-grams in `fusion/ngram/` (or let `demo/asr_engine.py`
 pull the acoustic models from the Hub automatically).
 

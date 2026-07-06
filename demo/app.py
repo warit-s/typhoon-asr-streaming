@@ -110,7 +110,7 @@ This system fixes both problems:
    model) applied **inside** the streaming decoder, so you can steer the vocabulary toward
    names and domain terms at decode time, with **<3%** change in the real-time factor.
 
-Released models (Hugging Face `Warit/…`): `typhoon-asr-streaming-115m`,
+Released models (Hugging Face `typhoon-ai/…`): `typhoon-asr-streaming-115m`,
 `typhoon-asr-streaming-nemotron-0.6b`, and their paired n-gram fusion LMs.
 """
 

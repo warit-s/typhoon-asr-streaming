@@ -42,28 +42,28 @@ _CKPT = os.environ.get("MODELS_DIR", str(_REPO / "models"))
 MODELS = {
     "typhoon-asr-streaming-115m": {
         "path": f"{_CKPT}/typhoon-asr-streaming-115m.nemo",
-        "hf_repo": "Warit/typhoon-asr-streaming-115m",
+        "hf_repo": "typhoon-ai/typhoon-asr-streaming-115m",
         "prompt": None,        # not a prompt-conditioned model
         "boost_lang": None,    # single (2048 BPE) vocabulary
         "left_chunks": 2,
     },
-    "Warit/typhoon-asr-streaming-115m": {
+    "typhoon-ai/typhoon-asr-streaming-115m": {
         "path": f"{_CKPT}/typhoon-asr-streaming-115m.nemo",
-        "hf_repo": "Warit/typhoon-asr-streaming-115m",
+        "hf_repo": "typhoon-ai/typhoon-asr-streaming-115m",
         "prompt": None,
         "boost_lang": None,
         "left_chunks": 2,
     },
     "typhoon-asr-streaming-nemotron-0.6b (best)": {
         "path": f"{_CKPT}/typhoon-asr-streaming-nemotron-0.6b.nemo",
-        "hf_repo": "Warit/typhoon-asr-streaming-nemotron-0.6b",
+        "hf_repo": "typhoon-ai/typhoon-asr-streaming-nemotron-0.6b",
         "prompt": "th-TH",     # EncDecRNNTBPEModelWithPrompt
         "boost_lang": "th-TH",  # aggregate tokenizer: route phrases via the Thai sub-tokenizer
         "left_chunks": 2,
     },
-    "Warit/typhoon-asr-streaming-nemotron-0.6b": {
+    "typhoon-ai/typhoon-asr-streaming-nemotron-0.6b": {
         "path": f"{_CKPT}/typhoon-asr-streaming-nemotron-0.6b.nemo",
-        "hf_repo": "Warit/typhoon-asr-streaming-nemotron-0.6b",
+        "hf_repo": "typhoon-ai/typhoon-asr-streaming-nemotron-0.6b",
         "prompt": "th-TH",
         "boost_lang": "th-TH",
         "left_chunks": 2,
