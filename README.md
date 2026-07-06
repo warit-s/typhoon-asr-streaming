@@ -2,7 +2,7 @@
 
 **Steerable Low-Latency Thai Speech Recognition with Real-Time Shallow Fusion**
 *Warit Sirichotedumrong, Tanawin Samutsin, Shah Faisal Wani, Sittipong Sripaisarnmongkol,
-Kunat Pipatanakul — SCB DataX · IEEE SLT 2026 (to appear)*
+Kunat Pipatanakul — SCB DataX*
 
 🌐 [**Interactive demo**](https://warit-s.github.io/typhoon-asr-streaming/) ·
 🤗 [**Model checkpoints**](#models) ·
@@ -138,15 +138,3 @@ streaming ASR base, OpenMDW-1.1; "Nemotron" is an NVIDIA trademark, used only to
 identify the base model). The contaminated n-gram used as a memorization upper bound in
 the paper is **not** distributed — only the honest fusion artifacts ship.
 
-## Citation
-
-```bibtex
-@inproceedings{sirichotedumrong2026typhoon,
-  title     = {Typhoon ASR Streaming: Steerable Low-Latency Thai Speech Recognition
-               with Real-Time Shallow Fusion},
-  author    = {Sirichotedumrong, Warit and Samutsin, Tanawin and Wani, Shah Faisal
-               and Sripaisarnmongkol, Sittipong and Pipatanakul, Kunat},
-  booktitle = {IEEE Spoken Language Technology Workshop (SLT)},
-  year      = {2026}
-}
-```
