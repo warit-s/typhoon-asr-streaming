@@ -11,11 +11,13 @@ import {
 } from "@/lib/useRealtimeAsr";
 import { cn } from "@/lib/cn";
 
+// values = demo/asr_engine.py MODELS keys; labels = the release ids shown
+// on the comparison cards (lib/data.ts), so the page uses one naming scheme.
 const MODELS: Array<{ value: LiveAsrModel; label: string }> = [
-  { value: "typhoon-asr-streaming-115m", label: "Typhoon Streaming 115M" },
+  { value: "typhoon-asr-streaming-115m", label: "typhoon-asr-streaming-115m" },
   {
     value: "typhoon-asr-streaming-nemotron-0.6b (best)",
-    label: "Nemotron Thai 0.6B",
+    label: "typhoon-asr-streaming-nemotron-0.6b (best)",
   },
 ];
 
@@ -122,7 +124,7 @@ export function LiveAsrPanel() {
             disabled={busy || !steering}
             onChange={(event) => setTerms(event.target.value)}
             rows={3}
-            placeholder="Typhoon, NVIDIA, ธนาคารแห่งประเทศไทย"
+            placeholder="Betagro, corporate, จิรฉัตร บัวสาย"
             className="w-full resize-none rounded-xl border border-hairline bg-white/[0.03] px-3.5 py-2.5 font-[family-name:var(--font-thai)] text-sm leading-relaxed text-ink outline-none transition-all placeholder:text-faint focus:border-violet-light focus:ring-2 focus:ring-violet/25 disabled:opacity-50"
           />
         </label>
