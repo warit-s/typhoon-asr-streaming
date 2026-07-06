@@ -17,7 +17,7 @@ for f in models/typhoon-asr-streaming-115m.nemo \
 done
 
 echo "== NeMo (pinned source checkout) =="
-NEMO_ROOT="${NEMO_ROOT:-/data/workspace/warit/NeMo}"
+NEMO_ROOT="${NEMO_ROOT:-$HOME/NeMo}"
 if [[ -f "$NEMO_ROOT/examples/asr/asr_cache_aware_streaming/speech_to_text_cache_aware_streaming_infer.py" ]]; then
   ok "NEMO_ROOT=$NEMO_ROOT (cache-aware streaming script found)"
 else
@@ -32,7 +32,7 @@ PY
 cat <<EOF
 
 Next steps:
-  conda activate exp-boom-nemo            # or your env with the pinned NeMo
+  # activate your Python env with the pinned NeMo (commit 907edfd), then:
   export NEMO_ROOT=$NEMO_ROOT
 
   # 1) quick offline transcription

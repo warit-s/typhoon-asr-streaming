@@ -80,10 +80,10 @@ With these two, n-gram fusion and boosting on the 0.6B match the single-vocabula
 
 ## 4. Effect & cost
 
-On the best model (0.6B, TVSpeech, 1040 ms): honest fusion raises keyword recall from 14.1% to
-**17.1%** (n-gram) / **18.4%** (boosting) at **no CER cost**. Crucially, fusion changes the
-**real-time factor by < 3%** — steering is essentially free, so customers can supply their own
-phrase lists / n-grams without raising serving cost.
+On the best model (0.6B, TVSpeech held-out test, 1040 ms): honest fusion raises keyword recall
+from 16.6% to **20.4%** (n-gram) / **20.7%** (boosting) at **no CER cost** (14.4% → 14.6% /
+14.1%). Crucially, fusion changes the **real-time factor by < 3%** — steering is essentially
+free, so customers can supply their own phrase lists / n-grams without raising serving cost.
 
 ## 5. Building NEW fusion artifacts
 
@@ -96,9 +96,8 @@ Use NeMo's `scripts/asr_language_modeling/ngram_lm/train_kenlm.py` with `ngram_l
 model's tokenizer. For the **115M** (single 2048 BPE) this is the standard path → `.arpa`.
 
 For the **0.6B aggregate tokenizer**, building requires **four NeMo adjustments** (all applied as
-temporary, trap-restored edits in the build scripts — they do **not** affect inference, only
-n-gram construction). Reference scripts in the repo: `../../build_v7_ngram_v3.sh` (honest) and
-`../../build_v7_contam.sh`.
+temporary, trap-restored edits in the build script — they do **not** affect inference, only
+n-gram construction). Reference script in the repo: [`../scripts/build_ngram_agg.sh`](../scripts/build_ngram_agg.sh).
 
 1. Register the prompt model as subword in `kenlm_utils.SUPPORTED_MODELS`:
    `'EncDecRNNTBPEModelWithPrompt': 'subword'` (else it builds a char/word n-gram = no-op).
@@ -112,12 +111,12 @@ n-gram construction). Reference scripts in the repo: `../../build_v7_ngram_v3.sh
 > For a clean public release, these four should be upstreamed as a NeMo PR or vendored as a patch
 > (cf. `../../patches/`). They are not currently in the NeMo source tree.
 
-If `/home` is full, set `TRITON_CACHE_DIR=/data/.../.triton_cache` before building (the GPU
-n-gram path JIT-compiles).
+If your home partition is small, point `TRITON_CACHE_DIR` at a larger disk before building
+(the GPU n-gram path JIT-compiles).
 
-## 6. Do not ship the contaminated n-gram
+## 6. The contaminated n-gram is not distributed
 
-The repo also contains a **contaminated** n-gram (`lm_combined*`, trained on the TVSpeech test
-references). It exists only as a memorization upper bound in the paper (25.8% recall) and is
-**not deployable** — publishing it would leak the benchmark. Only the **honest** `kwsynth`
-n-grams are released (see [`MODELS.md`](MODELS.md)).
+The paper also reports a **contaminated** n-gram (trained on the TVSpeech test references) as
+a memorization upper bound. It is **not deployable** and is deliberately not released —
+publishing it would leak the benchmark. Only the **honest** n-grams are released (see
+[`MODELS.md`](MODELS.md)).

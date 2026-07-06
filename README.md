@@ -1,62 +1,87 @@
-# Typhoon Streaming Thai ASR — self-contained engineering repo
+# Typhoon ASR Streaming
 
-A single, portable repo with **everything needed to explore the streaming Thai ASR models and
-decode-time shallow fusion**: the two released acoustic models, their paired n-gram LMs, a
-reusable streaming engine, a working Gradio demo, and the streaming/fusion evaluation harness.
+**Steerable Low-Latency Thai Speech Recognition with Real-Time Shallow Fusion**
+*Warit Sirichotedumrong, Tanawin Samutsin, Shah Faisal Wani, Sittipong Sripaisarnmongkol,
+Kunat Pipatanakul — SCB DataX · IEEE SLT 2026 (to appear)*
 
-Built for the engineering team to (1) try every model capability end to end, (2) design the demo
-UI, and (3) stand up model hosting with a streaming server. The reference streaming
-implementation (`demo/asr_engine.py`) is the same cache-aware path the paper's numbers come from.
+🌐 [**Interactive demo**](https://warit-s.github.io/typhoon-asr-streaming/) ·
+🤗 [**Model checkpoints**](#models) ·
+🎬 [Gradio live demo](demo/) · 📊 [Evaluation suite](eval/)
 
-## What's here (and self-contained)
+Open Thai ASR is dominated by offline, Whisper-based models that read the whole utterance
+before transcribing. This repo is the system behind the paper: **cache-aware streaming**
+Thai ASR models that stay accurate at low latency, plus a **decode-time shallow-fusion
+layer** (GPU *n*-gram LM + phrase boosting) that lets you steer the vocabulary toward
+names and domain terms at runtime — no retraining, and under a 3% change in the
+real-time factor.
 
+<p align="center"><img src="demo/assets/fig1_system.png" width="640" alt="System diagram"></p>
+
+## Results at a glance
+
+Streaming CER (%) at 1040 ms look-ahead, cache-aware evaluation with state carried
+across chunks (lower is better):
+
+| Model | TVSpeech | GigaSpeech2-Thai |
+|---|--:|--:|
+| Typhoon ASR Real-time (full-context, forced to stream) | 62.8 | 39.8 |
+| `typhoon-asr-streaming-115m` | 19.4 | — |
+| `typhoon-asr-streaming-nemotron-0.6b` | **14.1** | **9.3** |
+
+Decode-time steering on the 0.6B model (TVSpeech held-out test, 1040 ms):
+
+| Condition | CER (%) ↓ | Keyword recall (%) ↑ |
+|---|--:|--:|
+| baseline (no LM) | 14.4 | 16.6 |
+| + *n*-gram | 14.6 | 20.4 |
+| + phrase boost | **14.1** | **20.7** |
+
+Efficiency on one H100: batch-1 RTF 0.020–0.024 (42–50× faster than real time), batch-16
+throughput ≈ 300 concurrent streams per GPU, first token ≈ look-ahead + ~25 ms, and
+enabling fusion changes RTF by <3%.
+
+## Models
+
+Two FastConformer-Transducer models with cache-aware streaming encoders, plus their
+paired 4-gram fusion LMs (sub-word, tokenizer-locked), on Hugging Face:
+
+| | [`typhoon-asr-streaming-115m`](https://huggingface.co/Warit/typhoon-asr-streaming-115m) | [`typhoon-asr-streaming-nemotron-0.6b`](https://huggingface.co/Warit/typhoon-asr-streaming-nemotron-0.6b) |
+|---|---|---|
+| Params | 115M | 0.6B (**best accuracy, default**) |
+| Lineage | converted from [Typhoon ASR Real-time](https://huggingface.co/scb10x/typhoon-asr-realtime) (full-context → cache-aware) | adapted from NVIDIA Nemotron streaming ASR + extended Thai tokenizer |
+| Tokenizer | single 2048 Thai BPE | aggregate 15,135 (multilingual + Thai) |
+| Prompt | none | **`target_lang="th-TH"` required** |
+| Paired n-gram | [`…-115m-ngram`](https://huggingface.co/Warit/typhoon-asr-streaming-115m-ngram) (`.arpa`) | [`…-0.6b-ngram`](https://huggingface.co/Warit/typhoon-asr-streaming-nemotron-0.6b-ngram) (`.nemo`) |
+
+Place the downloaded checkpoints in `models/` and the n-grams in `fusion/ngram/`
+(`./setup.sh` verifies the layout); the demo and server can also pull the acoustic
+models from the Hub automatically. See [`docs/MODELS.md`](docs/MODELS.md).
+
+## Setup
+
+Runtime deps are in `requirements.txt`. The one external dependency is **NVIDIA NeMo,
+pinned to source commit `907edfd`** (editable install) — cache-aware streaming,
+`EncDecRNNTBPEModelWithPrompt`, and GPU n-gram/boosting fusion all run on it:
+
+```bash
+git clone https://github.com/NVIDIA/NeMo && cd NeMo && git checkout 907edfd && pip install -e .
+export NEMO_ROOT=/path/to/NeMo
+pip install -r requirements.txt
+./setup.sh        # sanity-check artifacts, NeMo, and Python deps
 ```
-models/                         # the two acoustic models (.nemo)
-  typhoon-asr-streaming-115m.nemo                 # 115M, single 2048 Thai-BPE vocab, fast
-  typhoon-asr-streaming-nemotron-0.6b.nemo        # 0.6B, aggregate tokenizer, best accuracy
-fusion/
-  ngram/                        # honest, shippable 4-gram LMs (paired, tokenizer-locked)
-    ngram_4gram_bpe2048.arpa                      # pairs with 115m
-    ngram_4gram_agg.nemo                          # pairs with 0.6b (binary; see docs)
-  boost_lists/                  # example phrase-boost word lists (customer-supplied vocab)
-demo/                           # Gradio app + reusable streaming engine + system diagram
-  app.py  asr_engine.py  assets/  README.md
-inference/infer.py              # one-shot offline transcription CLI (spot checks)
-eval/                           # streaming + shallow-fusion eval harness (CER, kw-recall, RTF)
-  stream_eval.py  metrics.py  keyword_metrics.py
-src/                            # supporting libs (Thai normalization, decoding, n-gram build…)
-scripts/build_ngram_agg.sh      # rebuild a 0.6b n-gram from your own corpus
-patches/                        # the two NeMo source patches (training; agg n-gram build)
-docs/                           # MODELS / HOSTING / SHALLOW_FUSION deep-dives
-setup.sh                        # environment sanity check + quickstart commands
-```
 
-## The one external dependency: a pinned NeMo
-
-Everything above lives in this repo. The only thing **not** vendored is the NVIDIA **NeMo**
-library, because inference, streaming, and GPU fusion all run on it. Pin it:
-
-- **NeMo source checkout at commit `907edfd`** (an editable install). Default location
-  `/data/workspace/warit/NeMo`; override with `export NEMO_ROOT=/path/to/NeMo`.
-- Conda env `exp-boom-nemo` (or any env with `nemo_toolkit[asr]`, `torch` CUDA 12.x, `soundfile`,
-  `torchaudio`, `omegaconf`, `gradio`). See `requirements.txt`.
-- **Patches** (`patches/`): apply `nemo-thai.patch` only to *re-train*; `nemo-agg-fusion.patch`
-  only to *rebuild* a 0.6b n-gram. **Plain inference, serving, and applying the bundled
-  n-grams/boosting need neither patch.**
-
-Run `./setup.sh` to verify the artifacts, NeMo, and Python deps are in place.
+The two patches in [`patches/`](patches/) are needed **only** to re-train a model or
+rebuild a 0.6B n-gram — plain inference, serving, and applying the bundled
+n-grams/boosting need neither.
 
 ## Quickstart
 
 ```bash
-conda activate exp-boom-nemo
-export NEMO_ROOT=/data/workspace/warit/NeMo      # or your checkout
-
 # Offline transcription
 python inference/infer.py --model models/typhoon-asr-streaming-nemotron-0.6b.nemo \
     --audio clip.wav --target-lang th-TH
 
-# Live demo (mic + upload + A/B + steering), serves :7860
+# Gradio live demo (mic + upload + A/B steering), serves :7860
 CUDA_VISIBLE_DEVICES=0 python demo/app.py
 
 # OpenAI Realtime-style WebSocket ASR server, serves :8000
@@ -66,40 +91,62 @@ CUDA_VISIBLE_DEVICES=0 uvicorn server.realtime_asr_server:app --host 0.0.0.0 --p
 # from server.livekit_typhoon_stt import TyphoonSTT
 # session = AgentSession(stt=TyphoonSTT(model="typhoon-asr-streaming-115m"), ...)
 
-# Next.js frontend with the live ASR section
-cd frontend
-npm run dev
+# Next.js demo site with the live ASR section (see frontend/README.md)
+cd frontend && npm run dev
 
-# Streaming + shallow-fusion eval on TVSpeech (honest conditions, 1040 ms look-ahead)
+# Streaming + shallow-fusion eval on TVSpeech (1040 ms look-ahead)
 CUDA_VISIBLE_DEVICES=0 python eval/stream_eval.py \
     --model models/typhoon-asr-streaming-nemotron-0.6b.nemo --prompt th-TH \
     --chunk-sizes 13 --only baseline,ngram_agg,boost_agg --out results/demo.md
 ```
 
-## Model capabilities at a glance
+**Steering in three lines** — phrase boosting is built live from a word list inside the
+streaming decoder (no model file, no retraining):
 
-| | `typhoon-asr-streaming-115m` | `typhoon-asr-streaming-nemotron-0.6b` |
-|---|---|---|
-| Params | 115M | 0.6B (**best accuracy, default**) |
-| Tokenizer | single 2048 Thai BPE | aggregate 15,135 (multilingual + Thai) |
-| Prompt | none | **`target_lang=th-TH`** required |
-| Streaming CER (TVSpeech @1040 ms) | 19.4% | **14.1%** |
-| Paired n-gram | `ngram_4gram_bpe2048.arpa` | `ngram_4gram_agg.nemo` |
+```python
+cfg = {"strategy": "greedy_batch", "greedy": {
+    "boosting_tree": {"key_phrases_list": ["Betagro", "กชพร"], "source_lang": "th-TH"},
+    "boosting_tree_alpha": 1.0}}
+model.change_decoding_strategy(OmegaConf.create(cfg))
+```
 
-- **Streaming:** cache-aware, 8× subsampling → 1 frame = 80 ms, so **latency = chunk_size × 80 ms**
-  (1040 / 480 / 80 ms knobs). Encoder cache + decoder state carry across chunks → O(n) compute.
-- **Shallow fusion (steering):** n-gram LM + phrase boosting **inside** the streaming decoder.
-  Honest fusion raises keyword recall at no CER cost and changes RTF by **<3%**. Phrase boosting
-  needs no model file — it's built live from a word list (the customer-vocabulary path).
-- **Performance (1×H100, 1040 ms):** batch-1 RTF ≈ 0.02–0.024 (~42–50× real time); batch-16 ⇒
-  ~300 concurrent streams/GPU; first token ≈ look-ahead + ~25 ms.
+See [`docs/SHALLOW_FUSION.md`](docs/SHALLOW_FUSION.md) for the scoring equation, weights,
+and aggregate-tokenizer specifics.
 
-See `docs/MODELS.md`, `docs/HOSTING.md`, `docs/SHALLOW_FUSION.md` for the full detail, and
-`docs/HOSTING.md` §Productionization for the WebSocket streaming-server shape.
+## Repository layout
 
-## Do not redistribute
-- The **base** NVIDIA Nemotron checkpoint (link to `nvidia/nemotron-3.5-asr-streaming-0.6b`).
-- Any **contaminated** n-gram (`lm_combined*`, trained on TVSpeech test refs) — a paper-only
-  memorization bound. **Not included in this repo by design.** Only the honest n-grams ship here.
-- Confirm the **115m base license** (Typhoon ASR Real-time) before any public release; the 0.6b
-  base is OpenMDW-1.1 (ship the license + preserve notices; "Nemotron" used nominatively only).
+```
+demo/                Gradio app + reusable cache-aware streaming engine (the reference
+                     implementation the paper's numbers come from)
+server/              OpenAI Realtime-style WebSocket ASR server + LiveKit STT adapter
+frontend/            Next.js demo site (real samples + live microphone section)
+inference/infer.py   one-shot offline transcription CLI
+eval/                streaming + shallow-fusion eval harness (Thai-correct CER,
+                     keyword recall, RTF)
+src/                 supporting libs (Thai normalization, decoding, n-gram build…)
+fusion/boost_lists/  phrase-boost word lists used in the paper's evaluation
+scripts/             rebuild a 0.6B n-gram from your own corpus
+patches/             two NeMo source patches (training; aggregate n-gram build)
+docs/                MODELS / HOSTING / SHALLOW_FUSION deep-dives
+```
+
+## License
+
+Code is released under the [Apache License 2.0](LICENSE). Model weights carry their own
+licenses on the Hugging Face model cards (the 0.6B derives from NVIDIA's Nemotron
+streaming ASR base, OpenMDW-1.1; "Nemotron" is an NVIDIA trademark, used only to
+identify the base model). The contaminated n-gram used as a memorization upper bound in
+the paper is **not** distributed — only the honest fusion artifacts ship.
+
+## Citation
+
+```bibtex
+@inproceedings{sirichotedumrong2026typhoon,
+  title     = {Typhoon ASR Streaming: Steerable Low-Latency Thai Speech Recognition
+               with Real-Time Shallow Fusion},
+  author    = {Sirichotedumrong, Warit and Samutsin, Tanawin and Wani, Shah Faisal
+               and Sripaisarnmongkol, Sittipong and Pipatanakul, Kunat},
+  booktitle = {IEEE Spoken Language Technology Workshop (SLT)},
+  year      = {2026}
+}
+```

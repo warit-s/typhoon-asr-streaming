@@ -1,7 +1,7 @@
-# Steerable Streaming Thai ASR — demo
+# Typhoon ASR Streaming — Gradio demo
 
-Gradio demo for the SLT 2026 paper *Steerable Streaming Thai ASR: Cache-Aware Recognition
-with Real-Time Shallow Fusion*. Speak or upload Thai audio and watch the transcript appear
+Gradio demo for the SLT 2026 paper *Typhoon ASR Streaming: Steerable Low-Latency Thai
+Speech Recognition with Real-Time Shallow Fusion*. Speak or upload Thai audio and watch the transcript appear
 chunk by chunk at a chosen latency; toggle phrase boosting and add your own terms to steer
 the vocabulary while the latency and real-time factor stay flat.
 
@@ -18,8 +18,8 @@ the vocabulary while the latency and real-time factor stay flat.
 ## Run
 
 ```bash
-conda activate exp-boom-nemo            # env with NeMo + gradio
-CUDA_VISIBLE_DEVICES=5 python app.py    # pick a free GPU; serves on :7860
+# in your env with the pinned NeMo + gradio:
+CUDA_VISIBLE_DEVICES=0 python app.py    # pick a free GPU; serves on :7860
 ```
 
 Models load lazily on first use (115M ~ a few seconds, 0.6B ~ 30 s) and are cached.

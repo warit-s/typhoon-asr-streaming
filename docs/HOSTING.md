@@ -8,13 +8,13 @@ is [`../asr_engine.py`](../asr_engine.py); this doc explains the moving parts.
 
 | Requirement | Detail |
 |---|---|
-| **NVIDIA NeMo** | The models restore with the project's NeMo at `/data/workspace/warit/NeMo` (base commit **`907edfd`** + the vendored patches in `../../patches/`). **Pin this** — it must support cache-aware streaming, `EncDecRNNTBPEModelWithPrompt`, and GPU n-gram / boosting fusion. |
-| Python env | conda `exp-boom-nemo` (`source /data/share/miniconda3/etc/profile.d/conda.sh && conda activate exp-boom-nemo`). Key libs: `torch` (CUDA 12.x), `nemo_toolkit[asr]`, `soundfile`, `torchaudio` (resampling), `gradio` (demo only). |
+| **NVIDIA NeMo** | A source checkout at base commit **`907edfd`** (editable install), pointed to by `export NEMO_ROOT=/path/to/NeMo`. **Pin this** — it must support cache-aware streaming, `EncDecRNNTBPEModelWithPrompt`, and GPU n-gram / boosting fusion. The vendored patches in [`../patches/`](../patches/) are only needed to re-train or rebuild a 0.6B n-gram. |
+| Python env | any env with the pinned NeMo installed. Key libs: `torch` (CUDA 12.x), `nemo_toolkit[asr]`, `soundfile`, `torchaudio` (resampling), `gradio` (demo only). See `requirements.txt`. |
 | **GPU** | 1× NVIDIA GPU. Models are small (115M / 0.6B); a single H100 was used. **Cache-aware streaming requires `compute_dtype=float32`** (some layers force-cast to fp32; fp16/bf16 is not supported for the streaming path). |
-| Caches | `HF_HOME=/data/share/cache/huggingface`; if `/home` is full, set `TRITON_CACHE_DIR=/data/.../.triton_cache` (GPU n-gram fusion JIT-compiles). |
+| Caches | if your home partition is small, point `HF_HOME` and `TRITON_CACHE_DIR` at a larger disk (GPU n-gram fusion JIT-compiles into the Triton cache). |
 
-A self-hosted serving box does **not** need the cluster — just the pinned NeMo, a GPU, and the
-four downloaded artifacts ([`MODELS.md`](MODELS.md)).
+A serving box needs just the pinned NeMo, a GPU, and the four downloaded artifacts
+([`MODELS.md`](MODELS.md)).
 
 ## 2. Loading a model
 
