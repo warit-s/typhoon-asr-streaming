@@ -27,9 +27,9 @@ const thai = IBM_Plex_Sans_Thai({
 });
 
 export const metadata: Metadata = {
-  title: "Steerable Streaming Thai ASR — Interactive Demo",
+  title: "Typhoon ASR Streaming — Interactive Demo",
   description:
-    "Explore how cache-aware streaming ASR models transcribe Thai speech in real time, with shallow fusion and custom-term biasing. IEEE SLT 2026 · Typhoon / SCB DataX.",
+    "Steerable low-latency Thai speech recognition with real-time shallow fusion: cache-aware streaming models you can steer at decode time. IEEE SLT 2026 · Typhoon / SCB DataX.",
 };
 
 export default function RootLayout({

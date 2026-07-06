@@ -13,7 +13,10 @@ export interface PlainToken {
 export interface KeywordToken {
   kind: "kw";
   correct: string;
-  /** wrong spelling keyed by model id (each model fails differently) */
+  /**
+   * wrong spelling keyed by model id. Garbles come from the real 0.6B baseline
+   * run; models without an entry fall back to the first available garble.
+   */
   wrong: Record<string, string>;
 }
 
@@ -40,6 +43,12 @@ export interface Sample {
   domainTh: string;
   /** suggested custom term the user can try boosting */
   suggest: string;
+  /** URL of the real clip (served from public/) */
+  audio: string;
+  /** real clip length in seconds */
+  durationS: number;
+  /** precomputed RMS bar heights of the real clip (see waveform-bars.ts) */
+  bars: number[];
   ref: RefToken[];
 }
 

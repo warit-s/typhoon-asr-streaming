@@ -5,10 +5,12 @@ import { motion, useScroll, useTransform, useReducedMotion } from "motion/react"
 import { SectionLabel } from "@/components/atoms/SectionLabel";
 import { BrandLockup } from "@/components/atoms/BrandLockup";
 
+// Headline claims from the paper (abstract + Table II).
 const HIGHLIGHTS = [
-  { k: "3", v: "streaming models" },
-  { k: "80 ms", v: "min chunk latency" },
-  { k: "0.02", v: "real-time factor" },
+  { k: "4.5×", v: "lower CER than streamed full-context" },
+  { k: "42–50×", v: "faster than real time" },
+  { k: "~300", v: "concurrent streams / GPU" },
+  { k: "80 ms", v: "minimum look-ahead" },
 ];
 
 const easeOut = [0.22, 1, 0.36, 1] as const;
@@ -50,14 +52,15 @@ export function Hero({ revealed = true }: Props) {
         >
           <SectionLabel>IEEE SLT 2026 · System Demo</SectionLabel>
           <h1 className="mt-5 font-[family-name:var(--font-display)] text-5xl font-bold leading-[1.03] tracking-tight sm:text-7xl">
-            <span className="gradient-text">Steerable Streaming</span>
+            <span className="gradient-text">Typhoon ASR Streaming</span>
             <br />
-            Thai ASR
+            Steerable Low-Latency Thai ASR
           </h1>
           <p className="mt-5 text-lg leading-relaxed text-muted sm:text-xl">
             Watch cache-aware models transcribe the same Thai voice clip in real
-            time. Steer them live — trade latency for accuracy, switch on shallow
-            fusion, and inject your own vocabulary while the audio streams.
+            time. Steer them live — trade latency for accuracy, switch on
+            real-time shallow fusion, and inject your own vocabulary while the
+            audio streams.
           </p>
         </motion.div>
 

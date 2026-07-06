@@ -71,14 +71,14 @@ export function DemoTemplate() {
               step="01"
               label="Input"
               title="Choose a voice sample"
-              description="Each clip is a real-world Thai utterance from a different domain, deliberately packed with hard cases — English brand names, organisations, and rare Thai proper nouns. Selecting one feeds the same audio to every model at once."
+              description="Each clip is a real utterance from the paper's evaluation data — three TVSpeech broadcast clips packed with code-switched English jargon, and two GigaSpeech2 clips where the hard case is a rare Thai person name. Selecting one feeds the same audio to every model at once."
               example={
                 <>
-                  The <span className="text-ink">Finance</span> clip says
-                  “ธนาคารแห่งประเทศไทย… ดัชนี <span className="text-ink">SET</span>…
-                  นักวิเคราะห์จาก{" "}
-                  <span className="text-ink">Goldman Sachs</span>” — the English
-                  terms are exactly what trip an ASR model up.
+                  The <span className="text-ink">Agri-industry</span> clip says
+                  “ลพบุรีมันจะมีโรงงานของ CP มันจะมีโรงงานของ{" "}
+                  <span className="text-ink">Betagro</span>” — without steering
+                  the model hears the brand as{" "}
+                  <span className="text-ink">“BBTโก”</span>.
                 </>
               }
             />
@@ -106,7 +106,8 @@ export function DemoTemplate() {
                   <span className="text-ink">Fusion</span> biases decoding toward
                   a keyword list, and{" "}
                   <span className="text-ink">boost terms</span> inject a specific
-                  word — e.g. add “{sample.suggest}” to fix the name in this clip.
+                  word — e.g. add “{sample.suggest}” to fix the hard term in this
+                  clip.
                 </>
               }
             />

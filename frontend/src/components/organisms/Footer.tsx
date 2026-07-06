@@ -1,12 +1,28 @@
 import { Legend } from "@/components/molecules/Legend";
 
-/** Colour key for the transcript token highlights. */
+/** Colour key for the transcript token highlights + paper citation. */
 export function Footer() {
   return (
-    <footer>
+    <footer className="flex flex-col gap-3">
       <div className="glass rounded-2xl px-6 py-4">
         <Legend />
       </div>
+      <p className="px-2 text-[11.5px] leading-relaxed text-faint">
+        <span className="text-muted">
+          Typhoon ASR Streaming: Steerable Low-Latency Thai Speech Recognition
+          with Real-Time Shallow Fusion
+        </span>{" "}
+        · W. Sirichotedumrong, T. Samutsin, S. F. Wani, S. Sripaisarnmongkol,
+        K. Pipatanakul — SCB DataX, Bangkok · IEEE SLT 2026 ·{" "}
+        <a
+          href="https://github.com/warit-s/typhoon-asr-streaming"
+          target="_blank"
+          rel="noreferrer"
+          className="text-violet-light hover:underline"
+        >
+          github.com/warit-s/typhoon-asr-streaming
+        </a>
+      </p>
     </footer>
   );
 }
