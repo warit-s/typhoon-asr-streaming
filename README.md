@@ -132,9 +132,12 @@ docs/                MODELS / HOSTING / SHALLOW_FUSION deep-dives
 
 ## License
 
-Code is released under the [Apache License 2.0](LICENSE). Model weights carry their own
-licenses on the Hugging Face model cards (the 0.6B derives from NVIDIA's Nemotron
-streaming ASR base, OpenMDW-1.1; "Nemotron" is an NVIDIA trademark, used only to
-identify the base model). The contaminated n-gram used as a memorization upper bound in
-the paper is **not** distributed — only the honest fusion artifacts ship.
+Code is released under the [Apache License 2.0](LICENSE) — © 2026 SCB DataX Co., Ltd.
+(see [NOTICE](NOTICE)). Model weights carry their own licenses on the Hugging Face model
+cards: the 115M line is CC-BY-4.0 and the 0.6B line is OpenMDW-1.1, following its NVIDIA
+Nemotron streaming ASR base ("Nemotron" is an NVIDIA trademark, used only to identify the
+base model). The "Typhoon" and DataX names and logos are trademarks of their respective
+owners and are not covered by the code license. The contaminated n-gram used as a
+memorization upper bound in the paper is **not** distributed — only the honest fusion
+artifacts ship.
 

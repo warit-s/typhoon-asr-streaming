@@ -1,0 +1,12 @@
+Typhoon ASR Streaming
+Copyright 2026 SCB DataX Co., Ltd.
+
+Companion code for the paper "Typhoon ASR Streaming: Steerable Low-Latency
+Thai Speech Recognition with Real-Time Shallow Fusion".
+
+The patches/ directory contains fragments of NVIDIA NeMo
+(https://github.com/NVIDIA/NeMo), licensed under the Apache License 2.0,
+Copyright NVIDIA Corporation.
+
+"Typhoon" and the DataX name and logos are trademarks of their respective
+owners and are not licensed under the Apache License 2.0.
