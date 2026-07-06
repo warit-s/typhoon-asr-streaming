@@ -22,6 +22,9 @@ kenlm                          # Python bindings; KenLM binaries compiled separa
 
 # Demo
 gradio>=5.0.0
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+livekit-agents>=1.3.0
 
 # Utilities
 omegaconf>=2.3.0

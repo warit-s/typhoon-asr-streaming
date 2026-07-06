@@ -42,14 +42,30 @@ _CKPT = os.environ.get("MODELS_DIR", str(_REPO / "models"))
 MODELS = {
     "typhoon-asr-streaming-115m": {
         "path": f"{_CKPT}/typhoon-asr-streaming-115m.nemo",
+        "hf_repo": "Warit/typhoon-asr-streaming-115m",
         "prompt": None,        # not a prompt-conditioned model
         "boost_lang": None,    # single (2048 BPE) vocabulary
         "left_chunks": 2,
     },
+    "Warit/typhoon-asr-streaming-115m": {
+        "path": f"{_CKPT}/typhoon-asr-streaming-115m.nemo",
+        "hf_repo": "Warit/typhoon-asr-streaming-115m",
+        "prompt": None,
+        "boost_lang": None,
+        "left_chunks": 2,
+    },
     "typhoon-asr-streaming-nemotron-0.6b (best)": {
         "path": f"{_CKPT}/typhoon-asr-streaming-nemotron-0.6b.nemo",
+        "hf_repo": "Warit/typhoon-asr-streaming-nemotron-0.6b",
         "prompt": "th-TH",     # EncDecRNNTBPEModelWithPrompt
         "boost_lang": "th-TH",  # aggregate tokenizer: route phrases via the Thai sub-tokenizer
+        "left_chunks": 2,
+    },
+    "Warit/typhoon-asr-streaming-nemotron-0.6b": {
+        "path": f"{_CKPT}/typhoon-asr-streaming-nemotron-0.6b.nemo",
+        "hf_repo": "Warit/typhoon-asr-streaming-nemotron-0.6b",
+        "prompt": "th-TH",
+        "boost_lang": "th-TH",
         "left_chunks": 2,
     },
 }
@@ -57,6 +73,27 @@ MODELS = {
 # Algorithmic latency (ms) -> streaming chunk size in encoder frames (1 frame = 80 ms).
 LATENCY_TO_CHUNK = {1040: 13, 480: 6, 80: 1}
 DEFAULT_LATENCY = 1040
+
+
+def _resolve_checkpoint(spec: dict) -> str:
+    local_path = Path(spec["path"])
+    if local_path.exists():
+        return str(local_path)
+
+    repo_id = spec.get("hf_repo")
+    if not repo_id:
+        return str(local_path)
+
+    from huggingface_hub import HfApi, hf_hub_download
+
+    files = HfApi().list_repo_files(repo_id=repo_id)
+    nemo_files = [file for file in files if file.endswith(".nemo")]
+    if not nemo_files:
+        raise FileNotFoundError(f"No .nemo checkpoint found in Hugging Face repo {repo_id}.")
+
+    preferred = Path(spec["path"]).name
+    filename = preferred if preferred in nemo_files else nemo_files[0]
+    return hf_hub_download(repo_id=repo_id, filename=filename)
 
 
 def _extract(hyps) -> str:
@@ -89,8 +126,9 @@ class StreamingASR:
     def get_model(self, key: str):
         if key not in self._cache:
             spec = MODELS[key]
+            path = _resolve_checkpoint(spec)
             model = nemo_asr.models.ASRModel.restore_from(
-                spec["path"], map_location=torch.device(self.device)
+                path, map_location=torch.device(self.device)
             )
             model.eval()
             self._cache[key] = model
