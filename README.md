@@ -59,6 +59,17 @@ python inference/infer.py --model models/typhoon-asr-streaming-nemotron-0.6b.nem
 # Live demo (mic + upload + A/B + steering), serves :7860
 CUDA_VISIBLE_DEVICES=0 python demo/app.py
 
+# OpenAI Realtime-style WebSocket ASR server, serves :8000
+CUDA_VISIBLE_DEVICES=0 uvicorn server.realtime_asr_server:app --host 0.0.0.0 --port 8000
+
+# LiveKit Agents STT adapter
+# from server.livekit_typhoon_stt import TyphoonSTT
+# session = AgentSession(stt=TyphoonSTT(model="typhoon-asr-streaming-115m"), ...)
+
+# Next.js frontend with the live ASR section
+cd frontend
+npm run dev
+
 # Streaming + shallow-fusion eval on TVSpeech (honest conditions, 1040 ms look-ahead)
 CUDA_VISIBLE_DEVICES=0 python eval/stream_eval.py \
     --model models/typhoon-asr-streaming-nemotron-0.6b.nemo --prompt th-TH \
