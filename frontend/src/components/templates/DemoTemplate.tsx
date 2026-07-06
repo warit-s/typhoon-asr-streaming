@@ -15,12 +15,13 @@ import { ControlBar } from "@/components/organisms/ControlBar";
 import { ModelGrid } from "@/components/organisms/ModelGrid";
 import { SelectionPanel } from "@/components/organisms/SelectionPanel";
 import { SplashScreen } from "@/components/organisms/SplashScreen";
+import { LiveAsrPanel } from "@/components/organisms/LiveAsrPanel";
 import { Footer } from "@/components/organisms/Footer";
 import { SAMPLES } from "@/lib/data";
 import { useStreamingDemo } from "@/lib/useStreamingDemo";
 import { PlaybackProvider } from "@/lib/playback";
 
-const SNAP_IDS = ["intro", "input", "steer", "compare"];
+const SNAP_IDS = ["intro", "input", "steer", "live", "compare"];
 
 /**
  * Page-level layout. Owns the demo state and arranges the sections as a
@@ -124,11 +125,26 @@ export function DemoTemplate() {
           </Reveal>
         </SectionScene>
 
-        {/* ── 03 · Model comparison ── */}
-        <SectionScene id="compare" num="03" align="right" onEnter={demo.replay}>
+        {/* ── 03 · Live ASR ── */}
+        <SectionScene id="live" num="03" align="left">
           <Reveal dir="up">
             <SectionHeader
               step="03"
+              label="Live"
+              title="Transcribe your microphone"
+              description="A browser microphone stream now feeds a Python WebSocket server that follows the OpenAI Realtime event pattern. The same Typhoon streaming decoder handles partial hypotheses while preserving the latency and steering controls."
+            />
+          </Reveal>
+          <Reveal dir="up" delay={0.1} className="mt-12">
+            <LiveAsrPanel />
+          </Reveal>
+        </SectionScene>
+
+        {/* ── 04 · Model comparison ── */}
+        <SectionScene id="compare" num="04" align="right" onEnter={demo.replay}>
+          <Reveal dir="up">
+            <SectionHeader
+              step="04"
               label="Compare"
               title="Watch the models transcribe"
               description="All three decoders stream the clip side by side so you can see the trade-offs directly. Highlights mark how each token was recognised, and the strip below every card reports the live metrics that back the paper's claims."
