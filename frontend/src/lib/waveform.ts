@@ -2,36 +2,27 @@ import type { Sample } from "./types";
 
 export const BARS = 96;
 
-/** deterministic pseudo-random in [0,1) */
-export function rnd(seed: number): number {
-  const x = Math.sin(seed) * 10000;
-  return x - Math.floor(x);
-}
-
-export function seedOf(sample: Sample): number {
-  return sample.id.split("").reduce((a, c) => a + c.charCodeAt(0), 0);
-}
-
-/** speech-like bar heights for a sample, stable per id (n bars) */
+/**
+ * Bar heights for a sample — the precomputed RMS envelope of the real clip,
+ * bucket-averaged down when fewer bars are requested (e.g. the mini player).
+ */
 export function heights(sample: Sample, n: number = BARS): number[] {
-  const seed = seedOf(sample);
+  const src = sample.bars;
+  if (n >= src.length) return src;
   return Array.from({ length: n }, (_, i) => {
-    const t = i / (n - 1);
-    const env = Math.pow(Math.sin(Math.PI * t), 0.55); // taper the ends
-    const wobble = 0.5 + 0.5 * Math.sin(t * 21 + seed) * Math.sin(t * 6.3 + seed * 1.7);
-    const noise = rnd(i * 3.1 + seed * 13);
-    const h = env * (0.22 + 0.78 * (0.6 * wobble + 0.4 * noise));
-    const clamped = Math.max(0.08, Math.min(1, h));
-    // Quantise so SSR (Node) and client (browser) agree exactly — Math.sin/pow
-    // can differ in their last bits across V8 builds, which otherwise trips a
-    // hydration mismatch on the rendered `height: …%` string.
-    return Math.round(clamped * 10000) / 10000;
+    const lo = Math.floor((i * src.length) / n);
+    const hi = Math.max(lo + 1, Math.floor(((i + 1) * src.length) / n));
+    let sum = 0;
+    for (let j = lo; j < hi; j++) sum += src[j];
+    // Quantise so SSR (Node) and client (browser) agree exactly on the
+    // rendered `height: …%` string (avoids a hydration mismatch).
+    return Math.round((sum / (hi - lo)) * 10000) / 10000;
   });
 }
 
-/** simulated clip length in seconds (stable per sample) */
+/** real clip length in seconds */
 export function durationOf(sample: Sample): number {
-  return 9 + (seedOf(sample) % 7);
+  return sample.durationS;
 }
 
 const STOPS = [

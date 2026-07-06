@@ -20,8 +20,16 @@ export function tokenView(
   custom: string[]
 ): TokenView {
   if (tok.kind === "kw") {
-    if (fusion) return { text: tok.correct, variant: "kw" };
-    return { text: tok.wrong[model.id] ?? tok.correct, variant: "wrong" };
+    // fixed by the fusion keyword list, or by adding the term itself as a boost
+    const boosted =
+      fusion ||
+      custom.some((c) => c.toLowerCase() === tok.correct.toLowerCase());
+    if (boosted) return { text: tok.correct, variant: "kw" };
+    // garbles are from the real 0.6B baseline run; other models reuse them
+    const wrong = tok.wrong[model.id] ?? Object.values(tok.wrong)[0];
+    return wrong
+      ? { text: wrong, variant: "wrong" }
+      : { text: tok.correct, variant: "kw" };
   }
   if (tok.kind === "custom") {
     if (custom.includes(tok.term)) return { text: tok.correct, variant: "custom" };

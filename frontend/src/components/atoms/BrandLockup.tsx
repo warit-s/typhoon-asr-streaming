@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { withBasePath } from "@/lib/asset";
 import { cn } from "@/lib/cn";
 
 interface Props {
@@ -17,7 +18,7 @@ export function BrandLockup({ id, className }: Props) {
       )}
     >
       <Image
-        src="/typhoon-logo.svg"
+        src={withBasePath("/typhoon-logo.svg")}
         alt="Typhoon logo"
         width={24}
         height={24}
@@ -29,7 +30,7 @@ export function BrandLockup({ id, className }: Props) {
       </span>
       <span className="text-faint">|</span>
       <Image
-        src="/datax-logo.svg"
+        src={withBasePath("/datax-logo.svg")}
         alt="DataX"
         width={49}
         height={19}

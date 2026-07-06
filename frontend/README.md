@@ -1,18 +1,32 @@
-# Steerable Streaming Thai ASR — Frontend
+# Typhoon ASR Streaming — Frontend
 
-Interactive demo UI for the *Steerable Streaming Thai ASR* system (IEEE SLT 2026 · Typhoon / SCB DataX).
+Interactive demo UI for the SLT 2026 paper *Typhoon ASR Streaming: Steerable Low-Latency
+Thai Speech Recognition with Real-Time Shallow Fusion* (Typhoon / SCB DataX).
 Built with **Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS v4**.
 
-> ⚠️ **Everything is mocked.** There is no real audio or ASR backend. Transcripts and
-> metrics are illustrative values from the paper, "streamed" on a timer. All API-shaped
-> logic lives in `src/lib` so it can later be swapped for a live backend.
+> ⚠️ **No live ASR backend.** The five voice samples are real: audio, waveforms,
+> transcripts and every "wrong" spelling come from the paper's handoff set
+> (`ieee-slt-2026/handoff_demo_samples` — actual `typhoon-asr-streaming-nemotron-0.6b`
+> output at 1040 ms, baseline vs phrase boosting; see `src/lib/data.ts`). Decoding is
+> still simulated: tokens are revealed on a timer and the per-latency metric figures are
+> the paper's numbers. All API-shaped logic lives in `src/lib` so it can later be swapped
+> for a live backend.
 
 ## Run
 
 ```bash
 npm run dev     # dev server → http://localhost:3000
-npm run build   # production build
+npm run build   # static export → out/ (preview with any static file server)
 ```
+
+## Deploy — GitHub Pages
+
+Pushes to `main` that touch `frontend/` trigger `.github/workflows/deploy.yml`
+(adapted from [nextjs/deploy-github-pages](https://github.com/nextjs/deploy-github-pages)):
+it builds the static export with `PAGES_BASE_PATH=/<repo-name>` and publishes `out/`
+(requires repo **Settings → Pages → Source: GitHub Actions**). Next.js does *not*
+apply `basePath` to `next/image` src or runtime URLs, so every `public/` asset
+reference must go through `withBasePath()` from `src/lib/asset.ts`.
 
 ## Design language
 
@@ -31,7 +45,8 @@ src/
 │  └─ globals.css            # palette, surfaces, keyframes
 ├─ lib/                      # data + logic (the future "API" seam)
 │  ├─ types.ts               # Sample / Model / RefToken types
-│  ├─ data.ts                # mock samples, models, latency constants
+│  ├─ data.ts                # real handoff samples, models, latency constants
+│  ├─ waveform-bars.ts       # generated RMS envelopes of the real clips
 │  ├─ tokens.ts              # per-model token rendering + garble logic
 │  ├─ metrics.ts             # CER / recall / RTF computation
 │  ├─ useStreamingDemo.ts    # state machine + timed token-reveal hook
