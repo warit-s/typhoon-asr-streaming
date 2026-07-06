@@ -11,7 +11,7 @@ export interface TokenView {
 /**
  * Decide how a single reference token renders for a given model, given the
  * current fusion switch and the list of user-added custom terms.
- * Mirrors the branching logic from the original demo.html mockup.
+ * Mirrors the branching logic of the original demo mockup.
  */
 export function tokenView(
   tok: RefToken,
