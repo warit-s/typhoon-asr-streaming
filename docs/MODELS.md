@@ -81,8 +81,10 @@ pull the acoustic models from the Hub automatically).
 
 | Artifact | License |
 |---|---|
-| `typhoon-asr-streaming-nemotron-0.6b` (+ its n-gram) | Base = **NVIDIA Nemotron 3.5 ASR Streaming 0.6B**, **OpenMDW-1.1** (permissive). The model card ships the license copy, preserves the base-model notices, and carries a non-affiliation disclaimer — "Nemotron" is an NVIDIA trademark, used only to identify the base model. |
-| `typhoon-asr-streaming-115m` (+ its n-gram) | Derived from **Typhoon ASR Real-time** (SCB DataX). See the model card for the license terms. |
+| `typhoon-asr-streaming-nemotron-0.6b` (+ its n-gram) | **OpenMDW-1.1**, following the base — NVIDIA Nemotron 3.5 ASR Streaming 0.6B (OpenMDW-1.1, permissive). The model card ships the license copy, preserves the base-model notices, and carries a non-affiliation disclaimer — "Nemotron" is an NVIDIA trademark, used only to identify the base model. |
+| `typhoon-asr-streaming-115m` (+ its n-gram) | **CC-BY-4.0**, following the base chain — Typhoon ASR Real-time (CC-BY-4.0), itself fine-tuned from `nvidia/stt_en_fastconformer_transducer_large` (CC-BY-4.0). The model card carries the full attribution chain and lists the modifications. |
+
+Model-card sources for all four repos are drafted in [`model_cards/`](model_cards/).
 
 **Not distributed:**
 - the base NVIDIA Nemotron checkpoint — download it from NVIDIA directly;
