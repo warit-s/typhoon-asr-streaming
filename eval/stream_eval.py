@@ -1,14 +1,13 @@
-"""Phase 1 — streaming shallow-fusion eval.
+"""Streaming shallow-fusion eval.
 
 Drives NeMo's cache-aware streaming script (correct encoder-cache + decoder-state carryover
-across chunks — NOT the old naive chunk-and-concat) once per condition, then scores the saved
-hypotheses with our Thai-correct CER + keyword recall (the script's WER is meaningless on
-space-free Thai). Reports RTF. Compare against the offline numbers in master_results.md.
+across chunks — NOT naive chunk-and-concat) once per condition, then scores the saved
+hypotheses with Thai-correct CER + keyword recall (the script's WER is meaningless on
+space-free Thai). Reports RTF.
 
-Usage (GPU):
-  CUDA_VISIBLE_DEVICES=5 conda run --no-capture-output -n exp-boom-nemo \
-      python -u eval/stream_eval.py            # full 570
-      python -u eval/stream_eval.py --max-samples 5 --only baseline   # smoke
+Usage (GPU; needs NEMO_ROOT pointing at the pinned NeMo checkout):
+  CUDA_VISIBLE_DEVICES=0 python -u eval/stream_eval.py            # full 570
+  python -u eval/stream_eval.py --max-samples 5 --only baseline   # smoke
 """
 
 from __future__ import annotations
@@ -32,7 +31,7 @@ from eval.keyword_metrics import score_pairs, aggregate
 ROOT = Path(__file__).parent.parent
 # The cache-aware streaming inference script lives in the (patched) NeMo checkout, not this repo.
 # Pin it with the NEMO_ROOT env var; see README.md / docs/HOSTING.md for the required NeMo build.
-NEMO_ROOT = os.environ.get("NEMO_ROOT", "/data/workspace/warit/NeMo")
+NEMO_ROOT = os.environ.get("NEMO_ROOT", os.path.expanduser("~/NeMo"))
 NEMO_SCRIPT = f"{NEMO_ROOT}/examples/asr/asr_cache_aware_streaming/speech_to_text_cache_aware_streaming_infer.py"
 MODEL = str(ROOT / "models/typhoon-asr-streaming-nemotron-0.6b.nemo")
 NG = os.environ.get("NGRAM_DIR", str(ROOT / "fusion/ngram"))
@@ -46,12 +45,12 @@ CONDITIONS = [
     # 115m (single 2048-BPE vocab) n-gram fusion: the ARPA pairs with typhoon-asr-streaming-115m.
     ("ngram_115m", ["rnnt_decoding.strategy=greedy_batch",
                     f"rnnt_decoding.greedy.ngram_lm_model={NG}/ngram_4gram_bpe2048.arpa",
-                    "rnnt_decoding.greedy.ngram_lm_alpha=0.3"]),
+                    "rnnt_decoding.greedy.ngram_lm_alpha=0.5"]),
     # 0.6b (aggregate 15k vocab) n-gram fusion: shipped as a .nemo binary (the 15k vocab corrupts
     # the ARPA chr-encoding). Pairs with typhoon-asr-streaming-nemotron-0.6b.
     ("ngram_agg", ["rnnt_decoding.strategy=greedy_batch",
                    f"rnnt_decoding.greedy.ngram_lm_model={NG}/ngram_4gram_agg.nemo",
-                   "rnnt_decoding.greedy.ngram_lm_alpha=0.3"]),
+                   "rnnt_decoding.greedy.ngram_lm_alpha=0.5"]),
     # Phrase boosting, single-vocab models (115m): no model file, built from the word list.
     ("boost", ["rnnt_decoding.strategy=greedy_batch",
                f"rnnt_decoding.greedy.boosting_tree.key_phrases_file={BOOST}",

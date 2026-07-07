@@ -1,6 +1,7 @@
 # Docs
 
-Deep-dives for the engineering team. Start with the top-level [`../README.md`](../README.md).
+Deep-dives into the models, serving, and shallow fusion. Start with the top-level
+[`../README.md`](../README.md).
 
 | File | What it covers |
 |---|---|

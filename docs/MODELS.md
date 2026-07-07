@@ -1,11 +1,11 @@
 # Model Catalog — Hugging Face releases
 
-All artifacts are released **private** under the Hugging Face namespace **`Warit/`**. There are
+All artifacts are released under the Hugging Face namespace **`typhoon-ai/`**. There are
 **four** repos: two ASR acoustic models and two paired n-gram fusion language models.
 
 ## 1. ASR acoustic models
 
-### `Warit/typhoon-asr-streaming-115m`
+### `typhoon-ai/typhoon-asr-streaming-115m`
 | Field | Value |
 |---|---|
 | File | `typhoon-asr-streaming-115m.nemo` (~0.46 GB) |
@@ -19,7 +19,7 @@ All artifacts are released **private** under the Hugging Face namespace **`Warit
 | Best streaming CER (TVSpeech @1040 ms) | 19.4% |
 | Use when | low latency / low cost; English code-switch is light |
 
-### `Warit/typhoon-asr-streaming-nemotron-0.6b`  ← best accuracy (default)
+### `typhoon-ai/typhoon-asr-streaming-nemotron-0.6b`  ← best accuracy (default)
 | Field | Value |
 |---|---|
 | File | `typhoon-asr-streaming-nemotron-0.6b.nemo` (~2.56 GB) |
@@ -38,7 +38,7 @@ All artifacts are released **private** under the Hugging Face namespace **`Warit
 Each n-gram is a **4-gram over sub-word tokens** and works **only** with its matching ASR
 model's tokenizer. Built from training-domain + synthetic-keyword text (no evaluation data).
 
-### `Warit/typhoon-asr-streaming-115m-ngram`
+### `typhoon-ai/typhoon-asr-streaming-115m-ngram`
 | Field | Value |
 |---|---|
 | File | `ngram_4gram_bpe2048.arpa` (~2.70 GB, KenLM ARPA) |
@@ -46,7 +46,7 @@ model's tokenizer. Built from training-domain + synthetic-keyword text (no evalu
 | Pairs with | `typhoon-asr-streaming-115m` |
 | Load at inference | point `greedy.ngram_lm_model` at the `.arpa` |
 
-### `Warit/typhoon-asr-streaming-nemotron-0.6b-ngram`
+### `typhoon-ai/typhoon-asr-streaming-nemotron-0.6b-ngram`
 | Field | Value |
 |---|---|
 | File | `ngram_4gram_agg.nemo` (~2.40 GB, NeMo `NGramGPULanguageModel` binary) |
@@ -62,33 +62,32 @@ model's tokenizer. Built from training-domain + synthetic-keyword text (no evalu
 
 ```python
 from huggingface_hub import snapshot_download
-import os
-os.environ["HF_TOKEN"] = "<read-token-with-access-to-Warit>"
 
 for repo in [
-    "Warit/typhoon-asr-streaming-115m",
-    "Warit/typhoon-asr-streaming-nemotron-0.6b",
-    "Warit/typhoon-asr-streaming-115m-ngram",
-    "Warit/typhoon-asr-streaming-nemotron-0.6b-ngram",
+    "typhoon-ai/typhoon-asr-streaming-115m",
+    "typhoon-ai/typhoon-asr-streaming-nemotron-0.6b",
+    "typhoon-ai/typhoon-asr-streaming-115m-ngram",
+    "typhoon-ai/typhoon-asr-streaming-nemotron-0.6b-ngram",
 ]:
-    path = snapshot_download(repo_id=repo, token=os.environ["HF_TOKEN"])
+    path = snapshot_download(repo_id=repo)
     print(repo, "->", path)
 ```
 
-`huggingface-cli download Warit/<repo> --local-dir <dir>` works too. Repos are private, so the
-token must have read access to the hosting account.
+`huggingface-cli download typhoon-ai/<repo> --local-dir <dir>` works too. Place the acoustic
+models in `models/` and the n-grams in `fusion/ngram/` (or let `demo/asr_engine.py`
+pull the acoustic models from the Hub automatically).
 
-## 4. Licensing (read before going public)
+## 4. Licensing
 
-| Artifact | License situation |
+| Artifact | License |
 |---|---|
-| `typhoon-asr-streaming-nemotron-0.6b` (+ its n-gram) | Base = **NVIDIA Nemotron 3.5 ASR Streaming 0.6B**, **OpenMDW-1.1** (permissive; ship the license copy + preserve notices; no trademark clause). The HF card carries the lineage line **and a non-affiliation disclaimer** ("Nemotron" is an NVIDIA trademark, used only to identify the base model). Keep both. |
-| `typhoon-asr-streaming-115m` (+ its n-gram) | Derived from **Typhoon ASR Real-time** (SCB DataX's own model). The card license is a **placeholder** — **confirm the real base license before making public.** |
+| `typhoon-asr-streaming-nemotron-0.6b` (+ its n-gram) | **OpenMDW-1.1**, following the base — NVIDIA Nemotron 3.5 ASR Streaming 0.6B (OpenMDW-1.1, permissive). The model card ships the license copy, preserves the base-model notices, and carries a non-affiliation disclaimer — "Nemotron" is an NVIDIA trademark, used only to identify the base model. |
+| `typhoon-asr-streaming-115m` (+ its n-gram) | **CC-BY-4.0**, following the base chain — Typhoon ASR Real-time (CC-BY-4.0), itself fine-tuned from `nvidia/stt_en_fastconformer_transducer_large` (CC-BY-4.0). The model card carries the full attribution chain and lists the modifications. |
 
-**Do not publish:**
-- the base NVIDIA Nemotron checkpoint (link to `nvidia/nemotron-3.5-asr-streaming-0.6b` instead);
+Model-card sources for all four repos are drafted in [`model_cards/`](model_cards/).
+
+**Not distributed:**
+- the base NVIDIA Nemotron checkpoint — download it from NVIDIA directly;
 - the **contaminated** n-gram (`lm_combined*`) used only as a memorization upper bound in the
-  paper — it is trained on test references and would leak the benchmark.
-
-When flipping repos to public: fix the 115m license, add author/citation to the cards, then
-publish all four together.
+  paper — it is trained on test references and would leak the benchmark. Only the honest
+  fusion artifacts are released.

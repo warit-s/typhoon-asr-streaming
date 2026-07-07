@@ -13,6 +13,24 @@ const HIGHLIGHTS = [
   { k: "80 ms", v: "minimum look-ahead" },
 ];
 
+const LINKS = [
+  {
+    icon: "🤗",
+    label: "typhoon-asr-streaming-115m",
+    href: "https://huggingface.co/typhoon-ai/typhoon-asr-streaming-115m",
+  },
+  {
+    icon: "🤗",
+    label: "typhoon-asr-streaming-nemotron-0.6b",
+    href: "https://huggingface.co/typhoon-ai/typhoon-asr-streaming-nemotron-0.6b",
+  },
+  {
+    icon: "⌨",
+    label: "Code",
+    href: "https://github.com/warit-s/typhoon-asr-streaming",
+  },
+];
+
 const easeOut = [0.22, 1, 0.36, 1] as const;
 
 interface Props {
@@ -62,6 +80,20 @@ export function Hero({ revealed = true }: Props) {
             real-time shallow fusion, and inject your own vocabulary while the
             audio streams.
           </p>
+          <div className="mt-7 flex flex-wrap items-center gap-2.5">
+            {LINKS.map((l) => (
+              <a
+                key={l.href}
+                href={l.href}
+                target="_blank"
+                rel="noreferrer"
+                className="glass glass-hover inline-flex items-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium text-muted transition-colors hover:text-ink"
+              >
+                <span aria-hidden>{l.icon}</span>
+                {l.label}
+              </a>
+            ))}
+          </div>
         </motion.div>
 
         {/* handoff target for the splash screen — always visible */}

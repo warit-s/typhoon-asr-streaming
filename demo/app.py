@@ -1,7 +1,7 @@
-"""Gradio demo: Steerable Streaming Thai ASR.
+"""Gradio demo: Typhoon ASR Streaming.
 
-Companion to the SLT 2026 demo paper "Steerable Streaming Thai ASR: Cache-Aware
-Recognition with Real-Time Shallow Fusion".
+Companion to the SLT 2026 demo paper "Typhoon ASR Streaming: Steerable Low-Latency
+Thai Speech Recognition with Real-Time Shallow Fusion".
 
 Two modes (Typhoon-playground style):
   * Realtime — stream from the microphone and watch the Thai transcript grow word by word
@@ -12,7 +12,7 @@ Both support decode-time vocabulary steering (phrase boosting) with a custom ter
 show live latency / real-time-factor metrics.
 
 Run (pick a free GPU):
-    CUDA_VISIBLE_DEVICES=5 python demo/app.py
+    CUDA_VISIBLE_DEVICES=0 python demo/app.py
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ import gradio as gr
 from asr_engine import StreamingASR, StreamingSession, MODELS, LATENCY_TO_CHUNK
 
 ENGINE = StreamingASR()
-PAPER_URL = "https://opentyphoon.ai"  # TODO: point at the demo / paper landing page
+PAPER_URL = "https://warit-s.github.io/typhoon-asr-streaming/"  # interactive demo / project page
 LAT_CHOICES = [("1040 ms (most accurate)", 1040), ("480 ms", 480), ("80 ms (lowest latency)", 80)]
 DEFAULT_MODEL = "typhoon-asr-streaming-115m"
 
@@ -95,7 +95,7 @@ def live_stop(sess):
 
 
 ABOUT = """
-## Steerable Streaming Thai ASR
+## Typhoon ASR Streaming — steerable low-latency Thai ASR
 
 Most open Thai speech models read the **whole** utterance before producing text, so they
 cannot caption or power voice agents in real time. The popular *real-time* model is in fact
@@ -110,7 +110,7 @@ This system fixes both problems:
    model) applied **inside** the streaming decoder, so you can steer the vocabulary toward
    names and domain terms at decode time, with **<3%** change in the real-time factor.
 
-Released models (Hugging Face `Warit/…`): `typhoon-asr-streaming-115m`,
+Released models (Hugging Face `typhoon-ai/…`): `typhoon-asr-streaming-115m`,
 `typhoon-asr-streaming-nemotron-0.6b`, and their paired n-gram fusion LMs.
 """
 
