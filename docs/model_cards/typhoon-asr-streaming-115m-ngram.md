@@ -41,6 +41,4 @@ by under 3%. Typical weight range: 0.3 (broad domain) – 0.7 (tight in-domain).
 
 ## License
 
-**CC-BY-4.0**, matching the paired acoustic model. Built by SCB DataX for the paper
-*Typhoon ASR Streaming: Steerable Low-Latency Thai Speech Recognition with Real-Time
-Shallow Fusion*.
+**CC-BY-4.0**, matching the paired acoustic model. Built by SCB DataX for the Typhoon ASR Streaming project.

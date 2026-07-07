@@ -24,9 +24,6 @@ start, then briefly fine-tuned on the ~11k-hour Thai corpus. Unlike the full-con
 (which collapses to 62.8% CER when forced to stream at 1040 ms), this model decodes live,
 chunk by chunk, with the encoder cache carried across chunks.
 
-Companion model to the paper *Typhoon ASR Streaming: Steerable Low-Latency Thai Speech
-Recognition with Real-Time Shallow Fusion* (SCB DataX). Code, demo, and evaluation suite:
-[github.com/warit-s/typhoon-asr-streaming](https://github.com/warit-s/typhoon-asr-streaming).
 
 ## At a glance
 

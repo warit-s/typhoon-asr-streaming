@@ -51,5 +51,4 @@ CER, with under a 3% change in the real-time factor.
 **OpenMDW-1.1** (see [`LICENSE`](LICENSE) in this repository), matching the paired
 acoustic model, which derives from NVIDIA's Nemotron streaming ASR base. "Nemotron" is an
 NVIDIA trademark, used only to identify the base model; this release is not affiliated
-with or endorsed by NVIDIA. Built by SCB DataX for the paper *Typhoon ASR Streaming:
-Steerable Low-Latency Thai Speech Recognition with Real-Time Shallow Fusion*.
+with or endorsed by NVIDIA. Built by SCB DataX for the Typhoon ASR Streaming project.

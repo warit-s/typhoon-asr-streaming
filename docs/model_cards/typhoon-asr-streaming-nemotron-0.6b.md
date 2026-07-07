@@ -27,9 +27,6 @@ Adapted to Thai from NVIDIA's Nemotron streaming ASR base: the multilingual toke
 keeping the other languages recoverable, followed by Thai adaptation and a numeric
 fine-tuning stage.
 
-Companion model to the paper *Typhoon ASR Streaming: Steerable Low-Latency Thai Speech
-Recognition with Real-Time Shallow Fusion* (SCB DataX). Code, demo, and evaluation suite:
-[github.com/warit-s/typhoon-asr-streaming](https://github.com/warit-s/typhoon-asr-streaming).
 
 ## At a glance
 
