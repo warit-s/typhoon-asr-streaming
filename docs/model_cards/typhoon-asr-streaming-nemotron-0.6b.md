@@ -1,11 +1,13 @@
 ---
 license: other
 license_name: openmdw-1.1
-license_link: https://openmdw.ai/
+license_link: https://openmdw.ai/license/1-1/
 language:
   - th
   - en
 library_name: nemo
+pipeline_tag: automatic-speech-recognition
+base_model: nvidia/nemotron-3.5-asr-streaming-0.6b
 tags:
   - automatic-speech-recognition
   - speech
@@ -38,7 +40,7 @@ Recognition with Real-Time Shallow Fusion* (SCB DataX). Code, demo, and evaluati
 | Tokenizer | aggregate 15,135 = Nemotron multilingual 13,087 + Thai BPE 2,048 |
 | Language prompt | **required**: `target_lang="th-TH"` |
 | Latency knob | `chunk_size` × 80 ms → 1040 / 480 / 80 ms |
-| Streaming CER @1040 ms | **14.1%** TVSpeech · **9.3%** GigaSpeech2-Thai |
+| Streaming CER | **14.1%** TVSpeech · **9.3%** GigaSpeech2-Thai @1040 ms (13.0% TVSpeech @3200 ms) |
 | Steering (TVSpeech held-out, 1040 ms) | keyword recall 16.6% → **20.7%** (phrase boost) at no CER cost |
 | RTF (batch-1, H100 @1040 ms) | 0.024 (~42× real time); batch-16 ≈ 300 concurrent streams/GPU |
 | Paired n-gram | [`typhoon-ai/typhoon-asr-streaming-nemotron-0.6b-ngram`](https://huggingface.co/typhoon-ai/typhoon-asr-streaming-nemotron-0.6b-ngram) |
@@ -72,7 +74,7 @@ paired `.nemo` n-gram — see the repo's `docs/SHALLOW_FUSION.md`.
 ## License & attribution
 
 Released under **OpenMDW-1.1** (see [`LICENSE`](LICENSE) in this repository), following the
-base model: **NVIDIA Nemotron 3.5 ASR Streaming 0.6B** (OpenMDW-1.1). The base model's
+base model: **[NVIDIA Nemotron 3.5 ASR Streaming 0.6B](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b)** (OpenMDW-1.1). The base model's
 copyright and origin notices are preserved in this repository as required by the license.
 
 Modifications in this release: aggregate tokenizer extension with Thai BPE, Thai

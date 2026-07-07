@@ -1,7 +1,7 @@
 ---
 license: other
 license_name: openmdw-1.1
-license_link: https://openmdw.ai/
+license_link: https://openmdw.ai/license/1-1/
 language:
   - th
 tags:

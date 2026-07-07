@@ -3,6 +3,7 @@ license: cc-by-4.0
 language:
   - th
 library_name: nemo
+pipeline_tag: automatic-speech-recognition
 base_model: scb10x/typhoon-asr-realtime
 tags:
   - automatic-speech-recognition
@@ -35,7 +36,8 @@ Recognition with Real-Time Shallow Fusion* (SCB DataX). Code, demo, and evaluati
 | NeMo class | `EncDecRNNTBPEModel` |
 | Tokenizer | single 2048-token Thai BPE |
 | Latency knob | `chunk_size` × 80 ms → 1040 / 480 / 80 ms |
-| Streaming CER (TVSpeech @1040 ms) | **19.4%** |
+| Multi-latency `att_context_size` | `[[70,13],[70,6],[70,1],[70,0]]` |
+| Streaming CER (TVSpeech) | **19.4%** @1040 ms · 16.4% @3200 ms |
 | RTF (batch-1, H100 @1040 ms) | 0.020 (~50× real time) |
 | Paired n-gram | [`typhoon-ai/typhoon-asr-streaming-115m-ngram`](https://huggingface.co/typhoon-ai/typhoon-asr-streaming-115m-ngram) |
 
