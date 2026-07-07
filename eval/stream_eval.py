@@ -45,12 +45,12 @@ CONDITIONS = [
     # 115m (single 2048-BPE vocab) n-gram fusion: the ARPA pairs with typhoon-asr-streaming-115m.
     ("ngram_115m", ["rnnt_decoding.strategy=greedy_batch",
                     f"rnnt_decoding.greedy.ngram_lm_model={NG}/ngram_4gram_bpe2048.arpa",
-                    "rnnt_decoding.greedy.ngram_lm_alpha=0.3"]),
+                    "rnnt_decoding.greedy.ngram_lm_alpha=0.5"]),
     # 0.6b (aggregate 15k vocab) n-gram fusion: shipped as a .nemo binary (the 15k vocab corrupts
     # the ARPA chr-encoding). Pairs with typhoon-asr-streaming-nemotron-0.6b.
     ("ngram_agg", ["rnnt_decoding.strategy=greedy_batch",
                    f"rnnt_decoding.greedy.ngram_lm_model={NG}/ngram_4gram_agg.nemo",
-                   "rnnt_decoding.greedy.ngram_lm_alpha=0.3"]),
+                   "rnnt_decoding.greedy.ngram_lm_alpha=0.5"]),
     # Phrase boosting, single-vocab models (115m): no model file, built from the word list.
     ("boost", ["rnnt_decoding.strategy=greedy_batch",
                f"rnnt_decoding.greedy.boosting_tree.key_phrases_file={BOOST}",
