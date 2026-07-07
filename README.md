@@ -25,7 +25,7 @@ across chunks (lower is better):
 | Model | TVSpeech | GigaSpeech2-Thai |
 |---|--:|--:|
 | Typhoon ASR Real-time (full-context, forced to stream) | 62.8 | 39.8 |
-| `typhoon-asr-streaming-115m` | 19.4 | — |
+| `typhoon-asr-streaming-115m` | 19.4 | 10.4 |
 | `typhoon-asr-streaming-nemotron-0.6b` | **14.1** | **9.3** |
 
 Decode-time steering on the 0.6B model (TVSpeech held-out test, 1040 ms):
