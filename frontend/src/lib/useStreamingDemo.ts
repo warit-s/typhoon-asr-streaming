@@ -10,6 +10,7 @@ export interface DemoApi {
   lat: Latency;
   fusion: boolean;
   custom: string[];
+  alpha: number;
   selectedModel: SelectedModel;
   streams: ReturnType<typeof useFileTranscription>;
   selectSample: (id: string) => void;
@@ -17,6 +18,7 @@ export interface DemoApi {
   toggleFusion: () => void;
   addTerm: (term: string) => void;
   removeTerm: (term: string) => void;
+  setAlpha: (alpha: number) => void;
   setSelectedModel: (id: SelectedModel) => void;
   /** force a re-run of the currently active model(s), bypassing the result cache */
   replay: () => void;
@@ -27,6 +29,7 @@ export function useStreamingDemo(): DemoApi {
   const [lat, setLatState] = useState<Latency>(1040);
   const [fusion, setFusion] = useState(false);
   const [custom, setCustom] = useState<string[]>([]);
+  const [alpha, setAlphaState] = useState(1);
   const [selectedModel, setSelectedModel] = useState<SelectedModel>("all");
   const [nonce, setNonce] = useState(0);
 
@@ -39,7 +42,7 @@ export function useStreamingDemo(): DemoApi {
     [selectedModel]
   );
 
-  const streams = useFileTranscription(sample, lat, fusion, custom, activeModelIds, nonce);
+  const streams = useFileTranscription(sample, lat, fusion, custom, alpha, activeModelIds, nonce);
 
   const replay = useCallback(() => setNonce((n) => n + 1), []);
   const selectSample = useCallback((id: string) => setSampleId(id), []);
@@ -54,12 +57,14 @@ export function useStreamingDemo(): DemoApi {
     (term: string) => setCustom((prev) => prev.filter((t) => t !== term)),
     []
   );
+  const setAlpha = useCallback((next: number) => setAlphaState(next), []);
 
   return {
     sampleId,
     lat,
     fusion,
     custom,
+    alpha,
     selectedModel,
     streams,
     selectSample,
@@ -67,6 +72,7 @@ export function useStreamingDemo(): DemoApi {
     toggleFusion,
     addTerm,
     removeTerm,
+    setAlpha,
     setSelectedModel,
     replay,
   };

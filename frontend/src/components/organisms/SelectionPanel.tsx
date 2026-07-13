@@ -17,6 +17,7 @@ interface Props {
   lat: Latency;
   fusion: boolean;
   terms: string[];
+  alpha: number;
   onToggleFusion: () => void;
   onRemoveTerm: (term: string) => void;
 }
@@ -102,6 +103,7 @@ export function SelectionPanel({
   lat,
   fusion,
   terms,
+  alpha,
   onToggleFusion,
   onRemoveTerm,
 }: Props) {
@@ -218,6 +220,11 @@ export function SelectionPanel({
                   </span>
                 ))}
               </div>
+            )}
+            {fusion && (
+              <Row label="Strength">
+                <span className="text-violet-light">{alpha.toFixed(1)}</span>
+              </Row>
             )}
           </div>
         </div>

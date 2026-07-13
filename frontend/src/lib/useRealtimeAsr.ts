@@ -19,7 +19,8 @@ export interface LiveAsrConfig {
   latencyMs: LiveAsrLatency;
   /** drives both real backend fusion knobs at once: boost_phrases (from terms) + a fixed ngram_alpha */
   steering: boolean;
-  terms: string;
+  /** custom boost phrases (one chip each) */
+  terms: string[];
   alpha: number;
 }
 
@@ -83,13 +84,6 @@ function floatToInt16(samples: Float32Array): Int16Array {
     out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
   }
   return out;
-}
-
-function splitTerms(terms: string): string[] {
-  return terms
-    .split(/[\n,]/)
-    .map((t) => t.trim())
-    .filter(Boolean);
 }
 
 interface SessionHandle {
@@ -231,7 +225,7 @@ export function useRealtimeAsr() {
               ws.send(
                 JSON.stringify({
                   latency_ms: config.latencyMs,
-                  boost_phrases: config.steering ? splitTerms(config.terms) : [],
+                  boost_phrases: config.steering ? config.terms : [],
                   boost_alpha: config.alpha,
                   ngram_alpha: config.steering ? 0.5 : 0.0,
                 })

@@ -60,6 +60,7 @@ export function DemoTemplate() {
         lat={demo.lat}
         fusion={demo.fusion}
         terms={demo.custom}
+        alpha={demo.alpha}
         onToggleFusion={demo.toggleFusion}
         onRemoveTerm={demo.removeTerm}
       />
@@ -127,6 +128,8 @@ export function DemoTemplate() {
               suggestion={sample.suggest}
               onAddTerm={demo.addTerm}
               onRemoveTerm={demo.removeTerm}
+              alpha={demo.alpha}
+              onChangeAlpha={demo.setAlpha}
             />
           </Reveal>
         </SectionScene>

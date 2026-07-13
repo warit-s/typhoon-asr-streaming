@@ -33,10 +33,18 @@ export type FileTranscribeMap = Record<string, FileTranscribeState>;
  * engine ignores latency/fusion entirely (server/routes_rest.py drops those form fields for
  * it), so toggling them must not re-trigger a real backend call for that card.
  */
-function requestKey(modelId: string, sampleId: string, lat: Latency, fusion: boolean, custom: string[]): string {
+function requestKey(
+  modelId: string,
+  sampleId: string,
+  lat: Latency,
+  fusion: boolean,
+  custom: string[],
+  alpha: number
+): string {
   const backend = BACKEND_MODELS[modelId];
   const latPart = backend.supportsLatency ? String(lat) : "-";
-  const fusionPart = backend.supportsFusion ? (fusion ? custom.join(",") : "off") : "-";
+  // alpha only affects the result when fusion is on, so keep it out of the key otherwise.
+  const fusionPart = backend.supportsFusion ? (fusion ? `${custom.join(",")}@${alpha}` : "off") : "-";
   return `${sampleId}:${latPart}:${fusionPart}`;
 }
 
@@ -46,6 +54,7 @@ async function runTranscription(
   lat: Latency,
   fusion: boolean,
   custom: string[],
+  alpha: number,
   signal: AbortSignal
 ): Promise<FileTranscribeState> {
   const backend = BACKEND_MODELS[modelId];
@@ -58,10 +67,11 @@ async function runTranscription(
   if (backend.supportsLatency) form.append("latency_ms", String(lat));
   if (backend.supportsFusion) {
     // "Shallow fusion" drives both real backend knobs at once: the keyword/phrase boost
-    // list (the user's custom terms) and the n-gram LM (fixed alpha, matching the paper's
-    // default — see server CLAUDE.md / the ngram_lm_alpha 0.3->0.5 fix).
+    // list (the user's custom terms) with an adjustable boost strength, and the n-gram LM
+    // (fixed alpha, matching the paper's default — see server CLAUDE.md / the ngram_lm_alpha
+    // 0.3->0.5 fix).
     form.append("boost_phrases", fusion ? custom.join("\n") : "");
-    form.append("boost_alpha", "1.0");
+    form.append("boost_alpha", String(alpha));
     form.append("ngram_alpha", fusion ? "0.5" : "0.0");
   }
 
@@ -97,6 +107,7 @@ export function useFileTranscription(
   lat: Latency,
   fusion: boolean,
   custom: string[],
+  alpha: number,
   activeModelIds: string[],
   nonce: number
 ): FileTranscribeMap {
@@ -108,7 +119,7 @@ export function useFileTranscription(
 
   useEffect(() => {
     activeModelIds.forEach((modelId) => {
-      const key = `${requestKey(modelId, sample.id, lat, fusion, custom)}:${nonce}`;
+      const key = `${requestKey(modelId, sample.id, lat, fusion, custom, alpha)}:${nonce}`;
       if (lastKey.current[modelId] === key) return;
       lastKey.current[modelId] = key;
 
@@ -118,7 +129,7 @@ export function useFileTranscription(
 
       setState((prev) => ({ ...prev, [modelId]: { ...idleState(), status: "loading" } }));
 
-      runTranscription(modelId, sample, lat, fusion, custom, controller.signal)
+      runTranscription(modelId, sample, lat, fusion, custom, alpha, controller.signal)
         .then((result) => {
           if (controller.signal.aborted) return;
           setState((prev) => ({ ...prev, [modelId]: result }));
@@ -136,7 +147,7 @@ export function useFileTranscription(
         });
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sample.id, lat, fusion, custom.join("|"), activeModelIds.join("|"), nonce]);
+  }, [sample.id, lat, fusion, custom.join("|"), alpha, activeModelIds.join("|"), nonce]);
 
   // Abort any in-flight calls on unmount only (not on every dependency change — other
   // still-active models' in-flight requests above must be left to finish).
