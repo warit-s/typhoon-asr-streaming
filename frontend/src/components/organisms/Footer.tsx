@@ -1,12 +1,8 @@
-import { Legend } from "@/components/molecules/Legend";
-
-/** Colour key for the transcript token highlights + paper citation. */
+/** Paper citation. (The transcript colour key lives next to the Compare cards,
+ * where the highlighting it explains actually happens — not here.) */
 export function Footer() {
   return (
     <footer className="flex flex-col gap-3">
-      <div className="glass rounded-2xl px-6 py-4">
-        <Legend />
-      </div>
       <p className="px-2 text-[11.5px] leading-relaxed text-faint">
         <span className="text-muted">
           Typhoon ASR Streaming: Steerable Low-Latency Thai Speech Recognition

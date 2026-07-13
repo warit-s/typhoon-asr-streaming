@@ -11,9 +11,6 @@ const VARIANT: Record<TokenVariant, string> = {
   kw: "rounded bg-violet/20 px-1 font-semibold text-violet-light [box-decoration-break:clone] [-webkit-box-decoration-break:clone]",
   custom:
     "rounded bg-pink/20 px-1 font-semibold text-pink [box-decoration-break:clone] [-webkit-box-decoration-break:clone]",
-  wrong:
-    "text-bad underline decoration-bad/60 decoration-wavy underline-offset-2",
-  garble: "text-faint",
 };
 
 /** One transcript token, styled by how it was (mis)recognized. */

@@ -1,9 +1,8 @@
-import type { Latency, Model } from "./types";
+import type { Model } from "./types";
 
 export interface MetricValue {
   value: string;
   tone: "up" | "down" | "flat";
-  /** small delta annotation, e.g. "+2.1" */
   delta?: string;
 }
 
@@ -13,40 +12,89 @@ export interface ModelMetrics {
   rtf: MetricValue;
 }
 
+/** Result of one real POST /v1/transcribe call. */
+export interface TranscribeResult {
+  text: string;
+  rtf: number | null;
+  firstTokenS: number | null;
+  audioDurationS: number | null;
+}
+
+/** Character-level Levenshtein distance (rows-only DP, fine for utterance-length strings). */
+function editDistance(a: string, b: string): number {
+  const m = a.length;
+  const n = b.length;
+  if (m === 0) return n;
+  if (n === 0) return m;
+  let prev = Array.from({ length: n + 1 }, (_, j) => j);
+  let curr = new Array(n + 1).fill(0);
+  for (let i = 1; i <= m; i += 1) {
+    curr[0] = i;
+    for (let j = 1; j <= n; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+    }
+    [prev, curr] = [curr, prev];
+  }
+  return prev[n];
+}
+
+/** Thai script isn't word-spaced the way transcript punctuation is — compare with
+ * whitespace stripped, matching the paper's CER convention. */
+function stripSpace(s: string): string {
+  return s.replace(/\s+/g, "");
+}
+
+/** Character error rate (%) of a live hypothesis against the sample's known reference text. */
+export function characterErrorRate(hypothesis: string, reference: string): number | null {
+  const ref = stripSpace(reference);
+  if (!ref.length) return null;
+  const hyp = stripSpace(hypothesis);
+  return Math.min(100, (editDistance(hyp, ref) / ref.length) * 100);
+}
+
+/** Fraction (0..1) of the given boost terms that literally appear in the hypothesis. */
+export function termRecall(hypothesis: string, terms: string[]): number | null {
+  if (!terms.length) return null;
+  const hyp = hypothesis.toLowerCase();
+  const hits = terms.filter((t) => hyp.includes(t.toLowerCase())).length;
+  return hits / terms.length;
+}
+
+export function fmtSeconds(value: number | null | undefined): string {
+  if (value === null || value === undefined) return "…";
+  return `${value.toFixed(2)} s`;
+}
+
 /**
- * Compute the four headline metrics for a model given the current controls.
- * Recall improves with fusion and with each relevant custom boost term.
+ * Live metric strip for one model's completed transcription: CER against the sample's
+ * known reference, RTF straight from the backend response, and — for fusion-capable
+ * models with active boost terms — how many of those terms actually landed.
  */
 export function computeMetrics(
   model: Model,
-  lat: Latency,
-  fusion: boolean,
-  customCount: number
+  result: TranscribeResult,
+  referenceText: string,
+  activeTerms: string[]
 ): ModelMetrics {
-  const rawCer =
-    fusion && model.cerFusion ? model.cerFusion[lat] : model.cer[lat];
+  const cerValue = characterErrorRate(result.text, referenceText);
   const cer: MetricValue = {
-    value: rawCer >= 100 ? "100" : rawCer.toFixed(1),
-    tone: model.collapses ? "down" : rawCer < 20 ? "up" : "flat",
+    value: cerValue === null ? "—" : cerValue.toFixed(1),
+    tone: cerValue === null ? "flat" : cerValue < 20 ? "up" : "down",
   };
 
   let recall: MetricValue | null = null;
-  if (!model.collapses && model.recallOff != null && model.recallFusion != null) {
-    const bias = fusion ? model.recallFusion : model.recallOff;
-    const extra = fusion && customCount ? Math.min(2.0, customCount * 1.4) : 0;
-    const val = bias + extra;
-    const d = val - model.recallOff;
+  if (!model.collapses) {
+    const r = termRecall(result.text, activeTerms);
     recall = {
-      value: val.toFixed(1),
-      tone: fusion ? "up" : "flat",
-      delta: d > 0.05 ? `+${d.toFixed(1)}` : undefined,
+      value: r === null ? "—" : `${Math.round(r * 100)}`,
+      tone: r === null ? "flat" : r >= 0.99 ? "up" : r > 0 ? "flat" : "down",
     };
   }
 
   const rtf: MetricValue = {
-    value: model.rtf.toFixed(3),
-    tone: model.collapses ? "flat" : "up",
-    delta: !model.collapses && fusion ? "≈" : undefined,
+    value: result.rtf === null ? "—" : result.rtf.toFixed(3),
+    tone: result.rtf === null ? "flat" : result.rtf < 0.3 ? "up" : "flat",
   };
 
   return { cer, recall, rtf };

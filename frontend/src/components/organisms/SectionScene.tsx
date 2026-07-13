@@ -73,19 +73,24 @@ export function SectionScene({
     <section
       ref={ref}
       id={id}
-      className={`relative flex flex-col justify-center overflow-hidden ${
+      className={`relative flex flex-col justify-center ${
         fullHeight ? "min-h-screen py-14" : "pt-16 pb-56"
       }`}
     >
-      <motion.span
-        aria-hidden
-        style={{ y: numY, opacity: numOpacity }}
-        className={`ghost-num pointer-events-none absolute top-[6%] z-0 text-[30vw] sm:text-[22vw] ${
-          align === "right" ? "right-[-2%]" : "left-[-2%]"
-        }`}
-      >
-        {num}
-      </motion.span>
+      {/* Clip ONLY the oversized parallax numeral to the section. The section
+          itself must not clip, or it slices the glow (box-shadow) off the
+          outer cards' glowing borders. */}
+      <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+        <motion.span
+          aria-hidden
+          style={{ y: numY, opacity: numOpacity }}
+          className={`ghost-num absolute top-[6%] text-[30vw] sm:text-[22vw] ${
+            align === "right" ? "right-[-2%]" : "left-[-2%]"
+          }`}
+        >
+          {num}
+        </motion.span>
+      </div>
       <motion.div
         style={{
           y: contentY,

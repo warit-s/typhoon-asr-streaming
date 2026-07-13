@@ -1,4 +1,9 @@
-export type Latency = 3200 | 1040 | 480 | 80;
+/** cache-aware chunk latencies the backend accepts (server/routes_rest.py _VALID_LATENCIES) */
+export type Latency = 1040 | 480 | 80;
+
+/** A single Model.id (see lib/data.ts MODELS), or "all" to run every model at once.
+ * Shared by the file-transcription and live-mic panels so both use one selector. */
+export type SelectedModel = "all" | string;
 
 /** A plain, always-correct span of Thai text. */
 export interface PlainToken {
@@ -62,11 +67,6 @@ export interface Model {
   badge?: Badge;
   /** short English descriptor of the decoding regime */
   tag: string;
-  /** true for the full-context baseline that breaks under streaming */
+  /** true for the full-context baseline (legacy_vad engine): no latency/fusion steering, no recall metric */
   collapses?: boolean;
-  rtf: number;
-  cer: Record<Latency, number>;
-  cerFusion?: Record<Latency, number>;
-  recallOff?: number;
-  recallFusion?: number;
 }
