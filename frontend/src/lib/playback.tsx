@@ -52,29 +52,25 @@ export function PlaybackProvider({
   const [playing, setPlaying] = useState(false);
   const duration = useMemo(() => durationOf(sample), [sample.id]);
 
+  // reset transport state when the selected clip changes — done during render
+  // (the documented "store previous prop" pattern) so we never call setState
+  // synchronously from the sample effect below
+  const [prevAudio, setPrevAudio] = useState(sample.audio);
+  if (prevAudio !== sample.audio) {
+    setPrevAudio(sample.audio);
+    setPlaying(false);
+  }
+
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const rafRef = useRef(0);
   const durRef = useRef(duration);
-  durRef.current = duration;
-
-  const stopLoop = useCallback(() => {
-    cancelAnimationFrame(rafRef.current);
-    rafRef.current = 0;
-  }, []);
-
-  const tick = useCallback(() => {
-    const el = audioRef.current;
-    if (!el) return;
-    const dur = el.duration || durRef.current;
-    progress.set(Math.min(1, dur ? el.currentTime / dur : 0));
-    rafRef.current = requestAnimationFrame(tick);
-  }, [progress]);
+  useEffect(() => {
+    durRef.current = duration;
+  }, [duration]);
 
   const pause = useCallback(() => {
     audioRef.current?.pause();
-    stopLoop();
     setPlaying(false);
-  }, [stopLoop]);
+  }, []);
 
   const play = useCallback(() => {
     const el = audioRef.current;
@@ -85,9 +81,7 @@ export function PlaybackProvider({
     }
     void el.play().catch(() => setPlaying(false));
     setPlaying(true);
-    stopLoop();
-    rafRef.current = requestAnimationFrame(tick);
-  }, [progress, stopLoop, tick]);
+  }, [progress]);
 
   const stop = useCallback(() => {
     const el = audioRef.current;
@@ -118,26 +112,40 @@ export function PlaybackProvider({
     [progress]
   );
 
+  // rAF loop runs only while playing, pushing the play position into `progress`
+  // (~60fps) without triggering React re-renders
+  useEffect(() => {
+    if (!playing) return;
+    let raf = 0;
+    const loop = () => {
+      const el = audioRef.current;
+      if (el) {
+        const dur = el.duration || durRef.current;
+        progress.set(Math.min(1, dur ? el.currentTime / dur : 0));
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [playing, progress]);
+
   // (re)create the audio element whenever the selected sample changes
   useEffect(() => {
     const el = new Audio(withBasePath(sample.audio));
     el.preload = "auto";
     const onEnded = () => {
       progress.set(1);
-      stopLoop();
       setPlaying(false);
     };
     el.addEventListener("ended", onEnded);
     audioRef.current = el;
-    setPlaying(false);
     progress.set(0);
     return () => {
-      stopLoop();
       el.pause();
       el.removeEventListener("ended", onEnded);
       audioRef.current = null;
     };
-  }, [sample.audio, progress, stopLoop]);
+  }, [sample.audio, progress]);
 
   const value = useMemo<PlaybackApi>(
     () => ({ progress, playing, duration, play, pause, stop, replay, toggle, seek }),
