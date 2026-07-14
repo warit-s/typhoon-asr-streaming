@@ -1,23 +1,17 @@
 import { Token } from "@/components/atoms/Token";
-import { Cursor } from "@/components/atoms/Cursor";
-import { garbleToken, tokenView } from "@/lib/tokens";
-import type { ModelStream } from "@/lib/useStreamingDemo";
-import type { Latency, Model, RefToken } from "@/lib/types";
+import { highlightSpans } from "@/lib/tokens";
+import type { RefToken } from "@/lib/types";
+import type { FileTranscribeState } from "@/lib/useFileTranscription";
 
 interface Props {
-  model: Model;
-  stream: ModelStream;
+  state: FileTranscribeState;
   refTokens: RefToken[];
-  lat: Latency;
-  fusion: boolean;
-  custom: string[];
 }
 
-/** Live transcript area — reveals tokens as the model "streams". */
-export function Transcript({ model, stream, refTokens, lat, fusion, custom }: Props) {
-  const { phase, revealed, noOutput } = stream;
-
-  if (phase === "idle") {
+/** Transcript area for one model card: a real hypothesis from the live backend, with
+ * known keywords/boost terms highlighted wherever the model actually got them right. */
+export function Transcript({ state, refTokens }: Props) {
+  if (state.status === "idle") {
     return (
       <p className="p-6 text-base italic text-faint">
         Select a voice sample to begin.
@@ -25,40 +19,35 @@ export function Transcript({ model, stream, refTokens, lat, fusion, custom }: Pr
     );
   }
 
-  if (phase === "buffering") {
+  if (state.status === "loading") {
     return (
       <p className="p-6 text-base italic">
-        <span className="shimmer-text">◐ buffering look-ahead…</span>
+        <span className="shimmer-text">◐ transcribing…</span>
       </p>
     );
   }
 
-  if (noOutput) {
+  if (state.status === "error") {
+    return (
+      <p className="p-6 text-base italic text-bad">
+        {state.error || "— request failed —"}
+      </p>
+    );
+  }
+
+  if (!state.text.trim()) {
     return (
       <p className="p-6 font-[family-name:var(--font-thai)] text-base italic text-bad">
-        — no valid output —
+        — no output —
       </p>
     );
   }
-
-  const shown = refTokens.slice(0, revealed);
-  const streaming = phase === "streaming";
-  const suppressed = model.collapses && lat === 80; // baseline emits nothing at 80 ms
 
   return (
     <p className="p-6 font-[family-name:var(--font-thai)] text-base leading-[1.85]">
-      {!suppressed &&
-        shown.map((tok, i) => {
-          const view = model.collapses
-            ? { text: garbleToken(tok, i, lat), variant: "garble" as const }
-            : tokenView(tok, model, fusion, custom);
-          return (
-            <span key={i}>
-              <Token text={view.text} variant={view.variant} />{" "}
-            </span>
-          );
-        })}
-      {streaming && <Cursor />}
+      {highlightSpans(state.text, refTokens).map((span, i) => (
+        <Token key={i} text={span.text} variant={span.variant} />
+      ))}
     </p>
   );
 }

@@ -4,13 +4,11 @@ Interactive demo UI for the SLT 2026 paper *Typhoon ASR Streaming: Steerable Low
 Thai Speech Recognition with Real-Time Shallow Fusion* (Typhoon / SCB DataX).
 Built with **Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS v4**.
 
-> **Real samples, optional live backend.** The five voice samples are real: audio,
-> waveforms, transcripts and every "wrong" spelling come from the paper's handoff set
-> (actual `typhoon-asr-streaming-nemotron-0.6b` output at 1040 ms, baseline vs phrase
-> boosting; see `src/lib/data.ts`). Decoding in the comparison sections is still
-> simulated — tokens are revealed on a timer and the per-latency metric figures are
-> the paper's numbers. The **Live** section is the exception: it streams a real
-> microphone to the Python Realtime ASR server at `NEXT_PUBLIC_ASR_WS_URL`.
+> **Live backend, real samples.** The five voice samples are real (audio, waveforms,
+> known-correct transcripts; see `src/lib/data.ts`), and both the **Compare** and
+> **Live** sections send them to a real `typhoon-asr-server` backend — no simulation.
+> Compare POSTs each sample to `/v1/transcribe`; Live streams the microphone over `/ws`.
+> Pick one model or run all three at once from the same selector in both sections.
 
 ## Run
 
@@ -19,20 +17,35 @@ npm run dev     # dev server → http://localhost:3000
 npm run build   # static export → out/ (preview with any static file server)
 ```
 
-To enable the **Live** section, run the ASR WebSocket server from the repo root:
+This is a static export (`output: "export"` in `next.config.ts`) — there is no Next.js
+server at runtime, so every backend call happens directly from the browser.
 
-```bash
-uvicorn server.realtime_asr_server:app --host 0.0.0.0 --port 8000
-```
+### Backend
 
-The browser client speaks OpenAI Realtime-style JSON events:
-`session.update`, `input_audio_buffer.append`, `input_audio_buffer.commit`, and
-`conversation.item.input_audio_transcription.*`.
+Both the Compare and Live sections need a running
+[`typhoon-asr-server`](../../typhoon-asr-server) — 3 processes, one model per port (see
+its README §2/§3 for local or Docker Compose setup):
 
-For LiveKit, use `server.livekit_typhoon_stt.TyphoonSTT` as the STT model in a
-LiveKit `AgentSession`. LiveKit frontends should send microphone audio as WebRTC
-media tracks and receive captions from the standard `lk.transcription` text
-stream topic.
+| Model | Default port |
+|---|---|
+| `typhoon-asr-streaming-115m` | 8001 |
+| `typhoon-asr-streaming-nemotron-0.6b` | 8002 |
+| Typhoon ASR Real-time (legacy, full-context) | 8003 |
+
+Copy `.env.example` to `.env.local` and point the three `NEXT_PUBLIC_ASR_*_URL` vars at
+wherever those processes run (defaults assume all 3 on `localhost`), and set
+`NEXT_PUBLIC_ASR_API_KEY` to match the backend's `WS_API_KEY`. Env vars are inlined into
+the client bundle at build time (static export, no server-side env resolution) — the API
+key is visible in the shipped JS, same as the backend's own shared-secret gate.
+
+The backend needs `CORS_ALLOW_ORIGINS` set to (or including) this app's origin so the
+browser is allowed to call it cross-origin; see its README/`.env.example`. WebSocket auth
+travels as a `?token=` query param (browsers can't set custom headers on a WS handshake),
+REST auth as a normal `Authorization: Bearer` header — see `src/lib/backend.ts`.
+
+Note the full-context legacy model has no latency/fusion steering at all (its VAD
+pseudo-streaming engine doesn't support either) — the Model/Steer controls only change
+its output by changing which sample or mic audio you send it.
 
 ## Deploy — GitHub Pages
 
@@ -41,10 +54,10 @@ Pushes to `main` that touch `frontend/` trigger `.github/workflows/deploy.yml`
 it builds the static export with `PAGES_BASE_PATH=/<repo-name>` and publishes `out/`
 (requires repo **Settings → Pages → Source: GitHub Actions**). Next.js does *not*
 apply `basePath` to `next/image` src or runtime URLs, so every `public/` asset
-reference must go through `withBasePath()` from `src/lib/asset.ts`. Note that the
-public site has no ASR server, so the Live section stays idle there unless
-`NEXT_PUBLIC_ASR_WS_URL` points at a reachable `wss://` endpoint at build time
-(a locally run server on `ws://localhost:8000` also works, since browsers exempt
+reference must go through `withBasePath()` from `src/lib/asset.ts`. The public site has
+no backend reachable by default, so both Compare and Live stay idle there unless the
+`NEXT_PUBLIC_ASR_*_URL` vars point at a reachable `https`/`wss` backend at build time
+(a locally run backend on `http(s)://localhost:*` also works, since browsers exempt
 localhost from mixed-content blocking).
 
 ## Design language
@@ -62,20 +75,23 @@ src/
 │  ├─ layout.tsx             # fonts (Space Grotesk / Inter / IBM Plex Sans Thai)
 │  ├─ page.tsx               # renders <DemoTemplate/>
 │  └─ globals.css            # palette, surfaces, keyframes
-├─ lib/                      # data + logic (the future "API" seam)
-│  ├─ types.ts               # Sample / Model / RefToken types
+├─ lib/                      # data + logic (the "API" seam)
+│  ├─ types.ts               # Sample / Model / RefToken / SelectedModel types
 │  ├─ data.ts                # real handoff samples, models, latency constants
+│  ├─ backend.ts             # per-model REST/WS endpoints, auth (typhoon-asr-server)
 │  ├─ waveform-bars.ts       # generated RMS envelopes of the real clips
-│  ├─ tokens.ts              # per-model token rendering + garble logic
-│  ├─ metrics.ts             # CER / recall / RTF computation
-│  ├─ useStreamingDemo.ts    # state machine + timed token-reveal hook
-│  ├─ useRealtimeAsr.ts      # microphone PCM capture + Realtime WebSocket client
+│  ├─ tokens.ts              # keyword/boost-term highlighting on a real hypothesis
+│  ├─ metrics.ts             # live CER / recall / RTF computation
+│  ├─ useFileTranscription.ts # POST /v1/transcribe per active model (Compare)
+│  ├─ useStreamingDemo.ts    # Compare section's control state, composes the above
+│  ├─ useRealtimeAsr.ts      # mic capture + multi-session /ws client (Live)
 │  └─ cn.ts
 └─ components/
    ├─ atoms/                 # SectionLabel, Badge, StatusDot, Waveform, Toggle,
    │                         # Chip, Token, Cursor, MetricStat, SegButton, AuroraBackground
    ├─ molecules/             # SectionHeader, SampleCard, FusionToggle, LatencySelector,
-   │                         # TermInput, MetricsRow, ModelCardHeader, Transcript, Legend
+   │                         # ModelSelector, TermInput, MetricsRow, ModelCardHeader,
+   │                         # Transcript, LiveTranscriptCard, Legend
    ├─ organisms/             # Hero, SampleGrid, ControlBar, LiveAsrPanel, ModelGrid, Footer
    └─ templates/             # DemoTemplate (owns state, lays out the 4 explained sections)
 ```
@@ -83,14 +99,16 @@ src/
 ## Features
 
 1. **Voice sample** — pick one of five real Thai clips (TVSpeech / GigaSpeech2-th);
-   the same audio feeds every model.
-2. **Steering controls** — chunk latency (3200/1040/480/80 ms), shallow-fusion toggle,
-   and custom boost terms. Latency re-streams; fusion/terms update in place.
-3. **Live ASR** — microphone audio streams as 24 kHz PCM over a WebSocket to the Python
-   server. The server emits OpenAI Realtime-style transcript delta/completed events.
-4. **Model comparison** — three decoders stream side by side. The full-context baseline
-   collapses at low latency; cache-aware models hold. Token highlights show fusion
-   keywords, custom terms, and mis-transcriptions; metric strips report CER / recall /
-   RTF / first-token latency.
+   the same audio feeds every selected model.
+2. **Steering controls** — model (one, or all three), chunk latency (1040/480/80 ms),
+   shallow-fusion toggle, and custom boost terms. Every change re-runs the real backend
+   call for whichever model(s) it actually affects.
+3. **Live ASR** — microphone audio streams as 16 kHz PCM16 over one real WebSocket
+   session per selected model (`typhoon-asr-server`'s own protocol, not OpenAI's
+   Realtime API). Partial hypotheses update live as they arrive.
+4. **Model comparison** — the selected model(s) transcribe the sample side by side.
+   Highlights mark boost terms the model actually recovered; metric strips report CER
+   against the clip's known transcript, boost-term recall, and measured RTF/first-token
+   latency — all computed from the real response, not paper figures.
 
 Each section carries an on-page explainer (purpose · how it works · example).

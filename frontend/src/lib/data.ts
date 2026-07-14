@@ -4,13 +4,14 @@ import { WAVE_BARS } from "./waveform-bars";
 /**
  * Real demo corpus — five utterances from the paper's handoff set
  * (ieee-slt-2026/handoff_demo_samples): three TVSpeech clips with code-switched
- * English/domain jargon (fixed by the fusion keyword list, α=0.5) and two
- * GigaSpeech2-th clips whose rare Thai person names only a focused custom boost
- * term recovers (α=5–8). Audio, durations and waveforms are the real clips;
- * transcript spans and every "wrong" spelling are the actual
- * typhoon-asr-streaming-nemotron-0.6b output at 1040 ms look-ahead, baseline vs
- * boosted (samples.jsonl). Only the reveal timing and the per-latency metric
- * figures remain simulated (paper numbers) — there is still no live backend.
+ * English/domain jargon and two GigaSpeech2-th clips whose rare Thai person names
+ * only a focused custom boost term recovers. Audio, durations and waveforms are
+ * the real clips; `ref` gives each clip's known-correct transcript (used to
+ * compute live CER and to highlight recovered keywords/names in a real backend
+ * hypothesis — see lib/metrics.ts and lib/tokens.ts). Every `wrong` spelling is
+ * the actual typhoon-asr-streaming-nemotron-0.6b baseline output recorded in the
+ * paper's handoff set (samples.jsonl) — kept here as documented reference data;
+ * nothing in the UI renders it anymore now that transcription is live.
  */
 export const SAMPLES: Sample[] = [
   {
@@ -123,12 +124,11 @@ export const SAMPLES: Sample[] = [
 ];
 
 /**
- * Model names follow the paper ("Typhoon ASR Streaming", SLT 2026): the
- * full-context baseline is the released Typhoon ASR Real-time forced to
- * stream (11.0% CER offline → 62.8% at 1040 ms → no valid output at 80 ms);
- * recall figures are the paper's 0.6B steering table (TVSpeech held-out test,
- * 1040 ms: baseline 14.4 CER / 16.6 recall → phrase boost 14.1 / 20.7).
- * The 115M card shows no recall — the paper reports steering on the 0.6B only.
+ * Model names follow the paper ("Typhoon ASR Streaming", SLT 2026) and map 1:1 to the
+ * three typhoon-asr-server ports (see lib/backend.ts). The full-context baseline is the
+ * released Typhoon ASR Real-time forced to stream — its legacy_vad engine doesn't support
+ * latency or fusion steering, and has no recall metric. All metrics shown on these cards
+ * now come from live backend calls, not the numbers that used to live here.
  */
 export const MODELS: Model[] = [
   {
@@ -138,16 +138,12 @@ export const MODELS: Model[] = [
     badge: "base",
     tag: "full-context · forced to stream",
     collapses: true,
-    rtf: 0.02,
-    cer: { 3200: 29.0, 1040: 62.8, 480: 91.7, 80: 100.0 },
   },
   {
     id: "stream115",
     name: "typhoon-asr-streaming-115m",
     accent: "#6ca1c7",
     tag: "115M · cache-aware · converted",
-    rtf: 0.02,
-    cer: { 3200: 16.4, 1040: 19.4, 480: 26.6, 80: 81.2 },
   },
   {
     id: "nemotron",
@@ -155,36 +151,8 @@ export const MODELS: Model[] = [
     accent: "#726bdf",
     badge: "best",
     tag: "0.6B · cache-aware · adapted",
-    rtf: 0.024,
-    cer: { 3200: 13.0, 1040: 14.4, 480: 15.0, 80: 28.5 },
-    cerFusion: { 3200: 12.8, 1040: 14.1, 480: 14.8, 80: 28.3 },
-    recallOff: 16.6,
-    recallFusion: 20.7,
   },
 ];
 
-export const LATENCIES: Latency[] = [3200, 1040, 480, 80];
-
-/** Simulated wall-clock latency to first emitted token. */
-export const FIRST_TOKEN: Record<Latency, string> = {
-  3200: "3.23 s",
-  1040: "1.07 s",
-  480: "0.49 s",
-  80: "0.11 s",
-};
-
-/** How long the "buffering look-ahead" phase lasts, in ms. */
-export const FT_ANIM: Record<Latency, number> = {
-  3200: 1400,
-  1040: 850,
-  480: 460,
-  80: 150,
-};
-
-/** How badly the full-context baseline garbles output at each latency. */
-export const SEVERITY: Record<Latency, number> = {
-  3200: 0.45,
-  1040: 0.72,
-  480: 0.9,
-  80: 1.0,
-};
+/** Chunk latencies the cache-aware backend accepts (server/routes_rest.py _VALID_LATENCIES). */
+export const LATENCIES: Latency[] = [1040, 480, 80];

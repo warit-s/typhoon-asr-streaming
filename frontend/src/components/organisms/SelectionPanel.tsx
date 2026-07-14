@@ -1,20 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, useMotionValueEvent, useScroll, useTransform } from "motion/react";
-import type { Latency, Sample } from "@/lib/types";
+import type { Latency, Sample, SelectedModel } from "@/lib/types";
 import { usePlayback } from "@/lib/playback";
 import { barColor, heights, playedClip } from "@/lib/waveform";
 import { PauseIcon, PlayIcon } from "@/components/atoms/TransportIcons";
+import { SHORT_LABEL } from "@/components/molecules/ModelSelector";
 
 const MINI_BARS = 40;
 
 interface Props {
   sample: Sample;
   sampleIndex: number;
+  model: SelectedModel;
   lat: Latency;
   fusion: boolean;
   terms: string[];
+  alpha: number;
   onToggleFusion: () => void;
   onRemoveTerm: (term: string) => void;
 }
@@ -96,9 +99,11 @@ function MiniPlayer({ sample }: { sample: Sample }) {
 export function SelectionPanel({
   sample,
   sampleIndex,
+  model,
   lat,
   fusion,
   terms,
+  alpha,
   onToggleFusion,
   onRemoveTerm,
 }: Props) {
@@ -107,11 +112,27 @@ export function SelectionPanel({
   const [visible, setVisible] = useState(false);
   useMotionValueEvent(scrollY, "change", (v) => setVisible(v > 240));
 
+  // hide entirely once the live-mic finale reaches centre: it's a separate
+  // mode with its own controls, so this sample-flow HUD no longer applies.
+  const [liveInView, setLiveInView] = useState(false);
+  useEffect(() => {
+    const el = document.getElementById("live");
+    if (!el) return;
+    const io = new IntersectionObserver(
+      ([entry]) => setLiveInView(entry.isIntersecting),
+      { rootMargin: "-50% 0px -50% 0px" }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  const shown = visible && !liveInView;
+
   return (
     <div className="pointer-events-none fixed left-4 top-1/2 z-40 hidden -translate-y-1/2 xl:block">
       <motion.aside
         initial={{ x: "-125%", opacity: 0 }}
-        animate={visible ? { x: 0, opacity: 1 } : { x: "-125%", opacity: 0 }}
+        animate={shown ? { x: 0, opacity: 1 } : { x: "-125%", opacity: 0 }}
         transition={{ type: "spring", stiffness: 220, damping: 28, mass: 0.9 }}
         className="glass pointer-events-auto w-60 rounded-2xl p-5"
       >
@@ -142,6 +163,11 @@ export function SelectionPanel({
         <div className="mt-4 border-t border-hairline pt-4">
           <StepTag n="02" title="Decoder" />
           <div className="mt-2.5 flex flex-col gap-2.5">
+            <Row label="Model">
+              <span className="text-violet-light">
+                {model === "all" ? "All 3" : (SHORT_LABEL[model] ?? model)}
+              </span>
+            </Row>
             <button
               type="button"
               onClick={onToggleFusion}
@@ -194,6 +220,11 @@ export function SelectionPanel({
                   </span>
                 ))}
               </div>
+            )}
+            {fusion && (
+              <Row label="Strength">
+                <span className="text-violet-light">{alpha.toFixed(1)}</span>
+              </Row>
             )}
           </div>
         </div>

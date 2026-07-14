@@ -1,33 +1,31 @@
 import { cn } from "@/lib/cn";
 import { computeMetrics } from "@/lib/metrics";
-import type { Latency, Model, RefToken } from "@/lib/types";
-import type { ModelStream } from "@/lib/useStreamingDemo";
+import { referenceText } from "@/lib/tokens";
+import type { Model, RefToken } from "@/lib/types";
+import type { FileTranscribeState } from "@/lib/useFileTranscription";
 import { ModelCardHeader } from "@/components/molecules/ModelCardHeader";
 import { Transcript } from "@/components/molecules/Transcript";
 import { MetricsRow } from "@/components/molecules/MetricsRow";
 
 interface Props {
   model: Model;
-  stream: ModelStream;
+  state: FileTranscribeState;
   refTokens: RefToken[];
-  lat: Latency;
   fusion: boolean;
   custom: string[];
 }
 
-/** A single model column: header, streaming transcript, and metric strip. */
-export function ModelCard({ model, stream, refTokens, lat, fusion, custom }: Props) {
+/** A single model column: header, real transcript, and a live metric strip computed
+ * from the actual backend response. */
+export function ModelCard({ model, state, refTokens, fusion, custom }: Props) {
   const dotState =
-    stream.phase === "idle" || stream.phase === "buffering"
-      ? "idle"
-      : model.collapses
-        ? "dead"
-        : "live";
+    state.status === "error" ? "dead" : state.status === "done" ? "live" : "idle";
 
-  const done = stream.phase === "done";
+  const done = state.status === "done";
   const metrics = done
-    ? computeMetrics(model, lat, fusion, custom.length)
+    ? computeMetrics(model, state, referenceText(refTokens), fusion ? custom : [])
     : null;
+  const firstToken = done && state.firstTokenS != null ? `${state.firstTokenS.toFixed(2)} s` : null;
   const best = model.badge === "best";
 
   return (
@@ -39,18 +37,11 @@ export function ModelCard({ model, stream, refTokens, lat, fusion, custom }: Pro
     >
       <ModelCardHeader model={model} dotState={dotState} />
       <div className="h-[210px] overflow-y-auto overscroll-contain" data-lenis-prevent>
-        <Transcript
-          model={model}
-          stream={stream}
-          refTokens={refTokens}
-          lat={lat}
-          fusion={fusion}
-          custom={custom}
-        />
+        <Transcript state={state} refTokens={refTokens} />
       </div>
       <MetricsRow
         metrics={metrics}
-        firstToken={stream.firstToken}
+        firstToken={firstToken}
         hasRecall={!model.collapses}
         show={done}
       />
