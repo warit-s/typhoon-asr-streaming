@@ -16,13 +16,13 @@ export function SampleCard({ sample, index, active, onSelect }: Props) {
       type="button"
       onClick={onSelect}
       className={cn(
-        "glass glass-hover group flex h-full w-full items-center gap-4 rounded-2xl p-6 text-left",
+        "glass glass-hover group flex h-full w-full items-center gap-3.5 rounded-2xl p-4 text-left sm:gap-4 sm:p-6",
         active && "!border-violet ring-2 ring-violet/30"
       )}
     >
       <span
         className={cn(
-          "grid h-14 w-14 flex-none place-items-center rounded-xl font-[family-name:var(--font-display)] text-xl font-semibold transition-colors",
+          "grid h-12 w-12 flex-none place-items-center rounded-xl font-[family-name:var(--font-display)] text-xl font-semibold transition-colors sm:h-14 sm:w-14",
           active
             ? "bg-gradient-to-br from-violet to-violet-light text-white"
             : "bg-white/5 text-violet-light ring-1 ring-hairline"

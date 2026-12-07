@@ -10,9 +10,9 @@ interface Props {
 /** Row of selectable voice samples, revealed with a stagger. */
 export function SampleGrid({ activeId, onSelect }: Props) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
       {SAMPLES.map((s, i) => (
-        <Reveal key={s.id} dir="up" delay={i * 0.08} amount={0.4} className="h-full">
+        <Reveal key={s.id} dir="up" delay={i * 0.08} amount={0.4} className="h-full min-w-0">
           <SampleCard
             sample={s}
             index={i}

@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { useLenis } from "lenis/react";
 import { SegButton } from "@/components/atoms/SegButton";
 import { Toggle } from "@/components/atoms/Toggle";
 import {
@@ -10,6 +11,7 @@ import {
   useRealtimeAsr,
 } from "@/lib/useRealtimeAsr";
 import { cn } from "@/lib/cn";
+import { useCompact } from "@/lib/useCompact";
 
 // values = demo/asr_engine.py MODELS keys; labels = the release ids shown
 // on the comparison cards (lib/data.ts), so the page uses one naming scheme.
@@ -40,12 +42,26 @@ export function LiveAsrPanel() {
   const [terms, setTerms] = useState("");
   const [alpha, setAlpha] = useState(1);
   const live = useRealtimeAsr();
+  const compact = useCompact();
+  const lenis = useLenis();
+  const actionsRef = useRef<HTMLDivElement>(null);
 
   const busy = live.status === "connecting" || live.status === "listening" || live.status === "stopping";
   const config: LiveAsrConfig = useMemo(
     () => ({ model, latencyMs, steering, terms, alpha }),
     [alpha, latencyMs, model, steering, terms]
   );
+
+  // On a phone the panels stack: bring the Start/Stop row to the top of the
+  // screen so the transcript right below it is visible while speaking.
+  const startLive = () => {
+    void live.start(config);
+    const row = actionsRef.current;
+    if (!compact || !row) return;
+    const top = Math.max(0, row.getBoundingClientRect().top + window.scrollY - 14);
+    if (lenis) lenis.scrollTo(top, { duration: 0.6 });
+    else window.scrollTo({ top });
+  };
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
@@ -117,7 +133,8 @@ export function LiveAsrPanel() {
           <Toggle on={steering} />
         </button>
 
-        <label className="mt-4 block">
+        {/* phones: the boost fields only take room once steering is on */}
+        <label className={cn("mt-4 block", !steering && "max-lg:hidden")}>
           <span className="mb-1.5 block text-xs text-muted">Boost terms</span>
           <textarea
             value={terms}
@@ -129,7 +146,7 @@ export function LiveAsrPanel() {
           />
         </label>
 
-        <label className="mt-4 block">
+        <label className={cn("mt-4 block", !steering && "max-lg:hidden")}>
           <span className="mb-1.5 flex items-center justify-between text-xs text-muted">
             <span>Boost strength</span>
             <span className="font-[family-name:var(--font-display)] text-violet-light">
@@ -148,11 +165,11 @@ export function LiveAsrPanel() {
           />
         </label>
 
-        <div className="mt-6 flex flex-wrap gap-2">
+        <div ref={actionsRef} className="mt-6 flex flex-wrap gap-2">
           <button
             type="button"
             disabled={busy}
-            onClick={() => live.start(config)}
+            onClick={startLive}
             className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-br from-violet to-violet-light px-4 py-2 text-sm font-semibold text-white transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <span aria-hidden>●</span>
@@ -185,8 +202,9 @@ export function LiveAsrPanel() {
         )}
       </div>
 
-      <div className="glass flex min-h-[520px] flex-col rounded-2xl p-5 sm:p-6">
-        <div className="grid gap-3 sm:grid-cols-4">
+      <div className="glass flex flex-col rounded-2xl p-4 sm:p-6 lg:min-h-[520px]">
+        {/* phones: transcript first, the four figures as a 2x2 block under it */}
+        <div className="order-2 mt-4 grid grid-cols-2 gap-2 sm:order-none sm:mt-0 sm:grid-cols-4 sm:gap-3">
           {[
             ["audio", fmtSeconds(live.metrics.audioSeconds)],
             ["first token", fmtSeconds(live.metrics.firstTokenSeconds)],
@@ -202,21 +220,21 @@ export function LiveAsrPanel() {
           ))}
         </div>
 
-        <div className="mt-5 flex flex-1 flex-col rounded-2xl border border-hairline bg-void/35 p-4">
+        <div className="order-1 flex flex-1 flex-col rounded-2xl border border-hairline bg-void/35 p-4 sm:order-none sm:mt-5">
           <div className="mb-3 flex items-center justify-between gap-3">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-faint">
               Transcript
             </p>
             <div className="h-2 w-2 rounded-full bg-good shadow-[0_0_18px] shadow-good/70" />
           </div>
-          <p className="min-h-[260px] flex-1 whitespace-pre-wrap font-[family-name:var(--font-thai)] text-2xl leading-relaxed text-ink">
+          <p className="min-h-[170px] flex-1 whitespace-pre-wrap break-words font-[family-name:var(--font-thai)] text-xl leading-relaxed text-ink sm:min-h-[260px] sm:text-2xl">
             {live.transcript || (
               <span className="text-base italic text-faint">รอเสียงภาษาไทย…</span>
             )}
           </p>
         </div>
 
-        <div className="mt-4 flex min-h-[30px] flex-wrap gap-2">
+        <div className="order-3 mt-4 flex min-h-[30px] flex-wrap gap-2 sm:order-none">
           {live.events.length === 0 ? (
             <span className="rounded-full border border-hairline bg-white/[0.03] px-3 py-1 text-xs text-faint">
               session.created

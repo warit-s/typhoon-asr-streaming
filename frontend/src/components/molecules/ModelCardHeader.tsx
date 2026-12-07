@@ -22,9 +22,14 @@ export function ModelCardHeader({ model, dotState }: Props) {
           <Badge kind={model.badge}>{model.badge}</Badge>
         </span>
       )}
-      <div className="flex items-center gap-2 font-[family-name:var(--font-display)] text-base font-semibold text-ink">
+      <div
+        className={
+          "flex items-center gap-2 font-[family-name:var(--font-display)] text-base font-semibold text-ink" +
+          (model.badge ? " max-lg:pr-16" : "")
+        }
+      >
         <StatusDot state={dotState} />
-        {model.name}
+        <span className="min-w-0 break-words">{model.name}</span>
       </div>
       <div className="mt-1 text-[11px] font-medium text-muted">{model.tag}</div>
     </div>

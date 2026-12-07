@@ -38,6 +38,19 @@ html {
      while leaving vh-based layout & scroll math untouched */
   font-size: 85%;
   -webkit-font-smoothing: antialiased;
+  /* iOS inflates text in landscape otherwise */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* ---------- phones ---------- */
+@media (max-width: 639px) {
+  /* iOS zooms the whole page when a focused field's text is under 16px */
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
 }
 
 /* ---- Lenis smooth scroll ---- */

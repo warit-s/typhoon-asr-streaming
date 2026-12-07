@@ -31,9 +31,9 @@ export function SectionHeader({ step, label, title, description, example }: Prop
         {description}
       </p>
       {example && (
-        <p className="mt-5 flex gap-3 rounded-2xl border border-hairline bg-white/[0.03] px-5 py-3.5 text-[15px] leading-relaxed text-faint">
+        <p className="mt-5 flex gap-3 rounded-2xl border border-hairline bg-white/[0.03] px-4 py-3.5 text-[15px] leading-relaxed text-faint sm:px-5">
           <span className="select-none font-semibold text-violet-light">e.g.</span>
-          <span>{example}</span>
+          <span className="min-w-0">{example}</span>
         </p>
       )}
     </div>

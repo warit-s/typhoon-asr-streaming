@@ -64,7 +64,7 @@ export function WaveformStrip({ sample }: Props) {
     ));
 
   return (
-    <div className="glass relative overflow-hidden rounded-2xl px-6 py-5">
+    <div className="glass relative overflow-hidden rounded-2xl px-4 py-4 sm:px-6 sm:py-5">
       {/* controls + meta */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 text-sm">
@@ -115,7 +115,7 @@ export function WaveformStrip({ sample }: Props) {
       <div
         ref={wrapRef}
         onPointerDown={onSeek}
-        className="relative h-24 cursor-pointer touch-none select-none sm:h-28"
+        className="relative h-20 cursor-pointer touch-pan-y select-none sm:h-28"
         style={{
           maskImage:
             "linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent)",

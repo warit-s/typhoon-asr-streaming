@@ -3,17 +3,21 @@
 import { useEffect } from "react";
 import { useLenis } from "lenis/react";
 import Snap from "lenis/snap";
+import { useCompact } from "@/lib/useCompact";
 
 /**
  * Scroll-snap assist. When scrolling stops, Lenis eases the nearest registered
  * section to the centre of the viewport — a gentle magnetic snap, not a hard
- * lock. Disabled for reduced-motion users.
+ * lock. Disabled for reduced-motion users, and on compact screens, where a
+ * section is taller than the viewport and centring it would pull the reader
+ * away from what they are looking at.
  */
 export function ScrollSnap({ ids }: { ids: string[] }) {
   const lenis = useLenis();
+  const compact = useCompact();
 
   useEffect(() => {
-    if (!lenis) return;
+    if (!lenis || compact) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     const snap = new Snap(lenis, {
@@ -34,7 +38,7 @@ export function ScrollSnap({ ids }: { ids: string[] }) {
       removers.forEach((remove) => remove());
       snap.destroy();
     };
-  }, [lenis, ids]);
+  }, [lenis, ids, compact]);
 
   return null;
 }

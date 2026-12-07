@@ -91,6 +91,21 @@ function splitTerms(terms: string) {
     .filter(Boolean);
 }
 
+/** Say what the visitor can do about it, not the browser's internal error name. */
+function micErrorMessage(err: unknown) {
+  const name = err instanceof DOMException ? err.name : "";
+  if (name === "NotAllowedError" || name === "SecurityError") {
+    return "Microphone access was blocked. Allow the microphone for this site, then press Start again. In an in-app browser (LINE, Facebook, a QR scanner), open the page in Safari or Chrome.";
+  }
+  if (name === "NotFoundError" || name === "OverconstrainedError") {
+    return "No microphone was found on this device.";
+  }
+  if (name === "NotReadableError" || name === "AbortError") {
+    return "The microphone is in use by another app. Close it and press Start again.";
+  }
+  return err instanceof Error ? err.message : "Could not start microphone capture.";
+}
+
 function resolveWsUrl() {
   return process.env.NEXT_PUBLIC_ASR_WS_URL || DEFAULT_WS_URL;
 }
@@ -184,6 +199,15 @@ export function useRealtimeAsr() {
       if (statusRef.current === "connecting" || statusRef.current === "listening") return;
 
       reset();
+
+      // In-app browsers and plain-HTTP pages have no microphone API at all.
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setError(
+          "This browser cannot use the microphone here. Open the page in Safari or Chrome."
+        );
+        setLiveStatus("error");
+        return;
+      }
       setLiveStatus("connecting");
 
       try {
@@ -258,6 +282,9 @@ export function useRealtimeAsr() {
           source.connect(processor);
           processor.connect(gain);
           gain.connect(context.destination);
+          // Mobile browsers may create the context suspended (it was not made
+          // inside the tap itself); with the microphone live they let it start.
+          if (context.state === "suspended") void context.resume().catch(() => {});
 
           contextRef.current = context;
           sourceRef.current = source;
@@ -313,7 +340,7 @@ export function useRealtimeAsr() {
           }
         };
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Could not start microphone capture.");
+        setError(micErrorMessage(err));
         cleanupAudio();
         cleanupSocket();
         setLiveStatus("error");

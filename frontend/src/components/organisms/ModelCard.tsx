@@ -38,7 +38,10 @@ export function ModelCard({ model, stream, refTokens, lat, fusion, custom }: Pro
       )}
     >
       <ModelCardHeader model={model} dotState={dotState} />
-      <div className="h-[210px] overflow-y-auto overscroll-contain" data-lenis-prevent>
+      <div
+        className="min-h-[132px] lg:h-[210px] lg:overflow-y-auto lg:overscroll-contain"
+        data-lenis-prevent
+      >
         <Transcript
           model={model}
           stream={stream}

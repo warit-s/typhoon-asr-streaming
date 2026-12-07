@@ -1,6 +1,7 @@
 "use client";
 
 import { motion, useReducedMotion } from "motion/react";
+import { useCompact } from "@/lib/useCompact";
 
 type Direction = "up" | "down" | "left" | "right" | "scale" | "fade";
 
@@ -38,6 +39,9 @@ export function Reveal({
   className,
 }: Props) {
   const reduce = useReducedMotion();
+  // A block taller than a phone screen may never have `amount` of itself in
+  // view, and fading it out again while it is being read is distracting.
+  const compact = useCompact();
   const from = reduce ? { opacity: 0 } : { opacity: 0, ...OFFSET[dir] };
   const to = { opacity: 1, x: 0, y: 0, scale: 1 };
 
@@ -46,7 +50,7 @@ export function Reveal({
       className={className}
       initial={from}
       whileInView={to}
-      viewport={{ once, amount }}
+      viewport={compact ? { once: true, amount: 0.05 } : { once, amount }}
       transition={{ duration: 0.7, delay, ease: [0.22, 1, 0.36, 1] }}
     >
       {children}

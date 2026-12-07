@@ -4,10 +4,10 @@ import { Legend } from "@/components/molecules/Legend";
 export function Footer() {
   return (
     <footer className="flex flex-col gap-3">
-      <div className="glass rounded-2xl px-6 py-4">
+      <div className="glass rounded-2xl px-4 py-4 sm:px-6">
         <Legend />
       </div>
-      <p className="px-2 text-[11.5px] leading-relaxed text-faint">
+      <p className="break-words px-2 text-[11.5px] leading-relaxed text-faint">
         <span className="text-muted">
           Typhoon ASR Streaming: Steerable Low-Latency Thai Speech Recognition
           with Real-Time Shallow Fusion

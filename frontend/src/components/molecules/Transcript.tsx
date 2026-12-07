@@ -46,7 +46,7 @@ export function Transcript({ model, stream, refTokens, lat, fusion, custom }: Pr
   const suppressed = model.collapses && lat === 80; // baseline emits nothing at 80 ms
 
   return (
-    <p className="p-6 font-[family-name:var(--font-thai)] text-base leading-[1.85]">
+    <p className="p-5 font-[family-name:var(--font-thai)] text-base leading-[1.85] sm:p-6">
       {!suppressed &&
         shown.map((tok, i) => {
           const view = model.collapses

@@ -8,6 +8,7 @@ import {
   useTransform,
   useReducedMotion,
 } from "motion/react";
+import { useCompact } from "@/lib/useCompact";
 
 interface Props {
   id: string;
@@ -36,6 +37,12 @@ export function SectionScene({
 }: Props) {
   const ref = useRef<HTMLElement>(null);
   const reduce = useReducedMotion();
+  // On phones a section is taller than the screen: tilting it in perspective
+  // would push its top and bottom past the screen edges and dim the text while
+  // it is being read. The scene stays flat there: the scroll-linked style is
+  // left off (changing the ranges below after mount is not enough, the library
+  // binds opacity to a native scroll animation once).
+  const compact = useCompact();
   const { scrollYProgress } = useScroll({
     target: ref,
     offset: ["start end", "end start"],
@@ -74,7 +81,7 @@ export function SectionScene({
       ref={ref}
       id={id}
       className={`relative flex flex-col justify-center overflow-hidden ${
-        fullHeight ? "min-h-screen py-14" : "pt-16 pb-56"
+        fullHeight ? "py-12 sm:py-14 lg:min-h-screen" : "pt-16 pb-56"
       }`}
     >
       <motion.span
@@ -87,15 +94,19 @@ export function SectionScene({
         {num}
       </motion.span>
       <motion.div
-        style={{
-          y: contentY,
-          rotateX,
-          scale,
-          opacity,
-          transformPerspective: 1300,
-          transformOrigin: "center center",
-          willChange: "transform",
-        }}
+        style={
+          compact
+            ? { opacity: 1 } // also clears the value the first render left inline
+            : {
+                y: contentY,
+                rotateX,
+                scale,
+                opacity,
+                transformPerspective: 1300,
+                transformOrigin: "center center",
+                willChange: "transform",
+              }
+        }
         className="relative z-10"
       >
         {children}

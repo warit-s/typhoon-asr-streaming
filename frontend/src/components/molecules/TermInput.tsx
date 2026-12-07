@@ -20,7 +20,7 @@ export function TermInput({ terms, suggestion, onAdd, onRemove }: Props) {
   };
 
   return (
-    <div className="flex min-w-[220px] flex-1 flex-col gap-2">
+    <div className="flex min-w-0 basis-full flex-col gap-2 sm:min-w-[220px] sm:flex-1 sm:basis-0">
       <span className="text-xs text-muted">Custom boost terms</span>
       <div className="flex gap-2">
         <input

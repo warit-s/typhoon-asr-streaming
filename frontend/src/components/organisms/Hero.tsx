@@ -4,6 +4,7 @@ import { useRef } from "react";
 import { motion, useScroll, useTransform, useReducedMotion } from "motion/react";
 import { SectionLabel } from "@/components/atoms/SectionLabel";
 import { BrandLockup } from "@/components/atoms/BrandLockup";
+import { useCompact } from "@/lib/useCompact";
 
 // Headline claims from the paper (abstract + Table II).
 const HIGHLIGHTS = [
@@ -42,6 +43,11 @@ interface Props {
 export function Hero({ revealed = true }: Props) {
   const ref = useRef<HTMLElement>(null);
   const reduce = useReducedMotion();
+  // On a phone the hero is taller than the screen, so it must not fade or
+  // shrink while it is still being read: the scroll-linked style is left off.
+  // (Not done by changing the ranges below: the library binds opacity to a
+  // native scroll animation once and would keep the first ranges.)
+  const compact = useCompact();
   const { scrollYProgress } = useScroll({
     target: ref,
     offset: ["start start", "end start"],
@@ -58,10 +64,10 @@ export function Hero({ revealed = true }: Props) {
     <motion.header
       ref={ref}
       id="intro"
-      style={{ y, scale, opacity }}
-      className="flex min-h-[90vh] flex-col justify-center"
+      style={compact ? { opacity: 1 } : { y, scale, opacity }}
+      className="flex min-h-[90vh] flex-col justify-center pb-6 pt-14 lg:py-0"
     >
-      <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
         <motion.div
           initial={hidden}
           animate={revealed ? shown : hidden}
@@ -69,7 +75,7 @@ export function Hero({ revealed = true }: Props) {
           className="max-w-3xl"
         >
           <SectionLabel>IEEE SLT 2026 · System Demo</SectionLabel>
-          <h1 className="mt-5 font-[family-name:var(--font-display)] text-5xl font-bold leading-[1.03] tracking-tight sm:text-7xl">
+          <h1 className="mt-5 font-[family-name:var(--font-display)] text-[2.6rem] font-bold leading-[1.05] tracking-tight sm:text-7xl sm:leading-[1.03]">
             <span className="gradient-text">Typhoon ASR Streaming</span>
             <br />
             Steerable Low-Latency Thai ASR
