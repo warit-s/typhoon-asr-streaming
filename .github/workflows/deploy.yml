@@ -68,7 +68,7 @@ jobs:
           PAGES_BASE_PATH: ${{ steps.setup_pages.outputs.base_path }}
           # Live section endpoint — baked into the client bundle at build time.
           # wss:// keeps the HTTPS Pages site clear of mixed-content blocking.
-          NEXT_PUBLIC_ASR_WS_URL: wss://inference-01-e.opentyphoon.ai/v1/realtime
+          NEXT_PUBLIC_ASR_WS_URL: wss://ingress.t-dd935a34-eafc-4d49-9d56-f653b371e562.s1.us-central-4b.cloud.together.ai/asr-streaming/v1/realtime
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
