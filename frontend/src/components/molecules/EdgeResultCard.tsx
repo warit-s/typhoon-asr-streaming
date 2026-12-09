@@ -18,6 +18,8 @@ interface Props {
   segments: Segment[];
   /** shown while nothing has been run for this card */
   idleText: string;
+  /** called with the hit index when a marked stretch that has one is tapped */
+  onTapHit?: (hit: number) => void;
   children?: React.ReactNode;
 }
 
@@ -34,7 +36,15 @@ function speed(result: EdgeTranscript) {
 }
 
 /** One transcript of the 33M demo, with the stretches worth looking at marked. */
-export function EdgeResultCard({ title, tone, outcome, segments, idleText, children }: Props) {
+export function EdgeResultCard({
+  title,
+  tone,
+  outcome,
+  segments,
+  idleText,
+  onTapHit,
+  children,
+}: Props) {
   const { phase, result, error } = outcome;
   return (
     <div
@@ -63,11 +73,26 @@ export function EdgeResultCard({ title, tone, outcome, segments, idleText, child
           (segments.length === 0 ? (
             <span className="text-[15px] italic text-faint">(no speech recognised)</span>
           ) : (
-            segments.map((segment, i) => (
-              <span key={i} className={segment.marked ? MARK[tone] : undefined}>
-                {segment.text}
-              </span>
-            ))
+            segments.map((segment, i) =>
+              segment.marked && segment.hit !== undefined && onTapHit ? (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => onTapHit(segment.hit as number)}
+                  title="Hear this word"
+                  className={cn(
+                    MARK[tone],
+                    "cursor-pointer text-left transition-colors hover:bg-pink/35 active:bg-pink/45"
+                  )}
+                >
+                  {segment.text}
+                </button>
+              ) : (
+                <span key={i} className={segment.marked ? MARK[tone] : undefined}>
+                  {segment.text}
+                </span>
+              )
+            )
           ))}
       </p>
       {children}

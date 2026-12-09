@@ -8,6 +8,8 @@ export interface Span {
 export interface Segment {
   text: string;
   marked: boolean;
+  /** index of the keyword hit this stretch shows (boosted transcript only) */
+  hit?: number;
 }
 
 function merge(spans: Span[]): Span[] {
@@ -91,6 +93,23 @@ export function correctedSpans(plain: string, boosted: string, boostedKeywords: 
     if (span.end > span.start && !same) spans.push(span);
   }
   return merge(spans);
+}
+
+/**
+ * Tie each marked stretch of the boosted transcript to the keyword hit it
+ * shows, so a tap can play that moment of the audio. Hits and stretches both
+ * come in spoken order; a stretch takes the first unused hit with its text.
+ */
+export function attachHits(parts: Segment[], hitTexts: string[]): Segment[] {
+  const used = new Set<number>();
+  return parts.map((part) => {
+    if (!part.marked) return part;
+    const text = part.text.toLowerCase();
+    const index = hitTexts.findIndex((hit, i) => !used.has(i) && text.includes(hit.toLowerCase()));
+    if (index < 0) return part;
+    used.add(index);
+    return { ...part, hit: index };
+  });
 }
 
 export function segments(text: string, spans: Span[]): Segment[] {

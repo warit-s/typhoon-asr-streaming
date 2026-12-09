@@ -4,13 +4,16 @@ import { BrandLockup } from "@/components/atoms/BrandLockup";
 import { SectionLabel } from "@/components/atoms/SectionLabel";
 import { EdgeWorkbench } from "@/components/organisms/EdgeWorkbench";
 
-// From the model's evaluation: speed of the engine on one CPU core, and how
-// often a listed name is written correctly with a 50-word list (held-out half).
+// Measured on this page's own server on 9 December 2026: the held-out halves of
+// two keyword benchmarks (598 English utterances from LibriSpeech, 1,031 Thai
+// ones from the Thai Contextual-Biasing ASR Benchmark), each utterance once
+// without a list and once with its frozen list of the right words among 50
+// others. Speed is server compute per clip, one clip per core.
 const FIGURES = [
-  { k: "33M", v: "parameters, Thai and English in one model" },
-  { k: "265×", v: "real time on one CPU core" },
-  { k: "40 → 90%", v: "Thai names written right with a list" },
-  { k: "20 → 85%", v: "English rare words written right with a list" },
+  { k: "33M", v: "parameters, English and Thai in one model" },
+  { k: "20 → 85%", v: "English rare words written right, with a 50-word list" },
+  { k: "40 → 90%", v: "Thai names written right, with a 50-word list" },
+  { k: "~250×", v: "real time on one CPU core (90–150× with a 50-word list)" },
 ];
 
 /** The 33M Thai + English side demo: a page of its own, off the main story. */
@@ -38,9 +41,10 @@ export function EdgeTemplate() {
             in a 33M model
           </h1>
           <p className="mt-4 text-lg leading-relaxed text-muted sm:text-xl">
-            One small model transcribes both languages on a CPU. Give it a list of names or terms
-            and it writes them the way you listed them. Nothing is retrained: the list is applied
-            while decoding.
+            One small model transcribes both languages on a CPU. Give it a list of names or rare
+            words and it writes them the way you listed them, eight words or fifty, and leaves
+            the transcript alone when none of them is spoken. Nothing is retrained: the list is
+            applied while decoding.
           </p>
         </header>
 
@@ -60,6 +64,12 @@ export function EdgeTemplate() {
         </div>
 
         <footer className="mt-10 flex flex-col gap-2.5 px-1 text-[11.5px] leading-relaxed text-faint">
+          <p>
+            <span className="text-muted">The figures above</span> were measured on this demo&apos;s
+            server: 598 English and 1,031 Thai held-out utterances, each with the right words
+            among 50 others in its list. Fewer than 0.2% of the other listed words were written
+            by mistake.
+          </p>
           <p>
             <span className="text-muted">Research preview.</span> Clear, read speech works best.
             Fast conversational speech and strong accents still produce errors, in English more

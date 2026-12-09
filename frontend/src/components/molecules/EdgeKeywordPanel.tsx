@@ -5,6 +5,9 @@ import { Chip } from "@/components/atoms/Chip";
 import { cn } from "@/lib/cn";
 import { KEYWORD_SETS, MAX_KEYWORD_CHARS, MAX_KEYWORDS, type KeywordSet } from "@/lib/edge/data";
 
+/** a longer list shows this many words until it is opened */
+const FOLD_AT = 12;
+
 interface Props {
   /** the preset the list came from, null once it has been edited */
   activeSet: KeywordSet | null;
@@ -16,7 +19,9 @@ interface Props {
 /** The keyword list: ready-made sets to tap, and the words themselves. */
 export function EdgeKeywordPanel({ activeSet, words, onPickSet, onChangeWords }: Props) {
   const [draft, setDraft] = useState("");
+  const [expanded, setExpanded] = useState(false);
   const full = words.length >= MAX_KEYWORDS;
+  const shown = expanded ? words : words.slice(0, FOLD_AT);
 
   const add = () => {
     const fresh = draft
@@ -65,9 +70,24 @@ export function EdgeKeywordPanel({ activeSet, words, onPickSet, onChangeWords }:
         {words.length === 0 ? (
           <span className="text-xs italic text-faint">The list is empty: pick a set or add a word.</span>
         ) : (
-          words.map((word) => (
-            <Chip key={word} label={word} onRemove={() => onChangeWords(words.filter((w) => w !== word))} />
-          ))
+          <>
+            {shown.map((word) => (
+              <Chip
+                key={word}
+                label={word}
+                onRemove={() => onChangeWords(words.filter((w) => w !== word))}
+              />
+            ))}
+            {words.length > FOLD_AT && (
+              <button
+                type="button"
+                onClick={() => setExpanded((open) => !open)}
+                className="rounded-full border border-hairline bg-white/[0.03] px-3 py-1 text-xs font-semibold text-violet-light transition-colors hover:bg-white/[0.07]"
+              >
+                {expanded ? "Show fewer" : `+ ${words.length - FOLD_AT} more`}
+              </button>
+            )}
+          </>
         )}
       </div>
 
@@ -92,7 +112,7 @@ export function EdgeKeywordPanel({ activeSet, words, onPickSet, onChangeWords }:
         </button>
       </div>
 
-      {activeSet && (
+      {activeSet?.say && (
         <p className="mt-3.5 rounded-xl border border-hairline bg-white/[0.03] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-faint">
           <span className="font-semibold text-violet-light">Try saying</span>{" "}
           <span className="font-[family-name:var(--font-thai)] text-[13.5px] text-ink/90">

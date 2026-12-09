@@ -10,8 +10,15 @@ import { withBasePath } from "@/lib/asset";
 import { cn } from "@/lib/cn";
 import { MAX_AUDIO_SECONDS, transcribe } from "@/lib/edge/api";
 import { toWav16k } from "@/lib/edge/audio";
-import { EDGE_SAMPLES, keywordSet, type EdgeSample, type KeywordSet } from "@/lib/edge/data";
-import { correctedSpans, keywordSpans, segments } from "@/lib/edge/highlight";
+import {
+  EDGE_SAMPLES,
+  LANG_LABEL,
+  keywordSet,
+  type EdgeLang,
+  type EdgeSample,
+  type KeywordSet,
+} from "@/lib/edge/data";
+import { attachHits, correctedSpans, keywordSpans, segments } from "@/lib/edge/highlight";
 import { useRecorder } from "@/lib/edge/useRecorder";
 import { useCompact } from "@/lib/useCompact";
 
@@ -43,6 +50,7 @@ export function EdgeWorkbench() {
   const compact = useCompact();
   const lenis = useLenis();
 
+  const [lang, setLang] = useState<EdgeLang>(EDGE_SAMPLES[0].lang);
   const [clip, setClip] = useState<Clip | null>(null);
   const [setId, setSetId] = useState<string | null>(EDGE_SAMPLES[0].setId);
   const [words, setWords] = useState<string[]>(keywordSet(EDGE_SAMPLES[0].setId).words);
@@ -53,6 +61,7 @@ export function EdgeWorkbench() {
   const [playing, setPlaying] = useState(false);
 
   const audioRef = useRef<HTMLAudioElement>(null);
+  const stopAtRef = useRef<number | null>(null);
   const resultRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const ownUrlRef = useRef<string | null>(null);
@@ -97,7 +106,17 @@ export function EdgeWorkbench() {
   const play = useCallback((url: string) => {
     const audio = audioRef.current;
     if (!audio) return;
+    stopAtRef.current = null;
     audio.src = url;
+    void audio.play().catch(() => {});
+  }, []);
+
+  // play one stretch of the clip: the moment a listed word was heard
+  const playSpan = useCallback((startS: number, endS: number) => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    stopAtRef.current = endS + 0.3;
+    audio.currentTime = Math.max(0, startS - 0.25);
     void audio.play().catch(() => {});
   }, []);
 
@@ -188,10 +207,11 @@ export function EdgeWorkbench() {
   );
 
   // what to mark in the two transcripts
-  const { plainSegments, boostedSegments, heard } = useMemo(() => {
+  const { plainSegments, boostedSegments, hits } = useMemo(() => {
     const plainText = plain.result?.text ?? "";
     const boostedText = boosted.result?.text ?? "";
-    const heardWords = boosted.phase === "done" ? (boosted.result?.hits ?? []).map((h) => h.text) : [];
+    const heardHits = boosted.phase === "done" ? (boosted.result?.hits ?? []) : [];
+    const heardWords = heardHits.map((h) => h.text);
     const inBoosted = keywordSpans(boostedText, heardWords);
     const inPlain =
       plain.phase === "done" && boosted.phase === "done"
@@ -199,8 +219,8 @@ export function EdgeWorkbench() {
         : [];
     return {
       plainSegments: segments(plainText, inPlain),
-      boostedSegments: segments(boostedText, inBoosted),
-      heard: [...new Set(heardWords)],
+      boostedSegments: attachHits(segments(boostedText, inBoosted), heardWords),
+      hits: heardHits,
     };
   }, [plain, boosted]);
 
@@ -212,12 +232,40 @@ export function EdgeWorkbench() {
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-5">
       {/* ── samples ── */}
       <section className="order-1 min-w-0 lg:col-start-1 lg:row-start-1">
-        <h2 className="mb-3 flex items-center gap-2.5 font-[family-name:var(--font-display)] text-base font-semibold text-ink">
-          <span className="glow-badge grid h-6 w-6 place-items-center rounded-md text-[11px] text-white">1</span>
-          Tap a sample
-        </h2>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5">
+          <h2 className="flex items-center gap-2.5 font-[family-name:var(--font-display)] text-base font-semibold text-ink">
+            <span className="glow-badge grid h-6 w-6 place-items-center rounded-md text-[11px] text-white">1</span>
+            Tap a sample
+          </h2>
+          <div
+            role="tablist"
+            aria-label="Sample language"
+            className="inline-flex gap-1 rounded-full border border-hairline bg-white/[0.03] p-1"
+          >
+            {(Object.keys(LANG_LABEL) as EdgeLang[]).map((code) => (
+              <button
+                key={code}
+                type="button"
+                role="tab"
+                aria-selected={lang === code}
+                onClick={() => setLang(code)}
+                className={cn(
+                  "rounded-full px-3.5 py-1.5 font-[family-name:var(--font-display)] text-xs font-semibold transition-all",
+                  lang === code
+                    ? "bg-gradient-to-br from-violet to-violet-light text-white shadow-[0_4px_16px_-4px] shadow-violet"
+                    : "text-muted hover:text-ink"
+                )}
+              >
+                {LANG_LABEL[code]}
+                <span className="ml-1.5 opacity-70">
+                  {EDGE_SAMPLES.filter((s) => s.lang === code).length}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          {EDGE_SAMPLES.map((sample) => (
+          {EDGE_SAMPLES.filter((sample) => sample.lang === lang).map((sample) => (
             <EdgeSampleCard
               key={sample.id}
               sample={sample}
@@ -240,6 +288,7 @@ export function EdgeWorkbench() {
             onClick={() => {
               const audio = audioRef.current;
               if (!audio || !clip) return;
+              stopAtRef.current = null;
               if (audio.paused) void audio.play().catch(() => {});
               else audio.pause();
             }}
@@ -263,6 +312,13 @@ export function EdgeWorkbench() {
           onPlay={() => setPlaying(true)}
           onPause={() => setPlaying(false)}
           onEnded={() => setPlaying(false)}
+          onTimeUpdate={(event) => {
+            const stopAt = stopAtRef.current;
+            if (stopAt !== null && event.currentTarget.currentTime >= stopAt) {
+              stopAtRef.current = null;
+              event.currentTarget.pause();
+            }
+          }}
           className="hidden"
         />
 
@@ -279,6 +335,10 @@ export function EdgeWorkbench() {
             tone="boosted"
             outcome={boosted}
             segments={boostedSegments}
+            onTapHit={(index) => {
+              const hit = hits[index];
+              if (hit) playSpan(hit.start_s, hit.end_s);
+            }}
             idleText={
               words.length === 0
                 ? "The list is empty: pick a set or add a word."
@@ -287,13 +347,25 @@ export function EdgeWorkbench() {
           >
             {boosted.phase === "done" && (
               <p className="mt-3 border-t border-hairline pt-2.5 text-[12px] leading-relaxed text-muted">
-                {heard.length > 0 ? (
+                {hits.length > 0 ? (
                   <>
-                    Heard from the list:{" "}
-                    <span className="font-[family-name:var(--font-thai)] text-pink">{heard.join(" · ")}</span>
+                    Heard {hits.length} of the {words.length} listed {words.length === 1 ? "word" : "words"}:{" "}
+                    {hits.map((hit, i) => (
+                      <button
+                        key={`${hit.text}-${i}`}
+                        type="button"
+                        onClick={() => playSpan(hit.start_s, hit.end_s)}
+                        className="mr-2 inline-flex items-baseline gap-1 font-[family-name:var(--font-thai)] text-pink underline decoration-pink/40 underline-offset-2 hover:decoration-pink"
+                      >
+                        {hit.text}
+                        <span className="font-[family-name:var(--font-display)] text-[10.5px] tabular-nums text-muted no-underline">
+                          {hit.start_s.toFixed(1)} s
+                        </span>
+                      </button>
+                    ))}
                   </>
                 ) : (
-                  "No listed word was heard in this clip, so the transcript is left as it is."
+                  `None of the ${words.length} listed words was heard in this clip, so the transcript is left as it is.`
                 )}
               </p>
             )}
@@ -303,7 +375,7 @@ export function EdgeWorkbench() {
         <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11.5px] text-muted">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-3 w-3 rounded bg-pink/25 ring-1 ring-pink" />
-            written as listed
+            written as listed (tap to hear it)
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="text-bad underline decoration-bad/60 decoration-wavy underline-offset-2">abc</span>
