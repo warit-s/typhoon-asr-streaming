@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import Link from "next/link";
 import { motion, useScroll, useTransform, useReducedMotion } from "motion/react";
 import { SectionLabel } from "@/components/atoms/SectionLabel";
 import { BrandLockup } from "@/components/atoms/BrandLockup";
@@ -99,6 +100,14 @@ export function Hero({ revealed = true }: Props) {
                 {l.label}
               </a>
             ))}
+            {/* the side demo: one button among the links, not a headline */}
+            <Link
+              href="/edge"
+              className="inline-flex items-center gap-2 rounded-full border border-violet-light/50 bg-violet/20 px-4 py-2 text-[13px] font-semibold text-ink transition-all hover:bg-violet/35 active:scale-95"
+            >
+              33M side demo
+              <span aria-hidden>→</span>
+            </Link>
           </div>
         </motion.div>
 

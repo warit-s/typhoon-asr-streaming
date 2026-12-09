@@ -113,5 +113,6 @@ export function micErrorMessage(err: unknown): string {
   if (name === "NotReadableError" || name === "AbortError") {
     return "The microphone is in use by another app. Close it and try again.";
   }
-  return err instanceof Error ? err.message : "Could not start the microphone.";
+  const detail = err instanceof Error && err.message ? ` (${err.message})` : "";
+  return `The microphone could not be started${detail}. Try again, or open the page in Safari or Chrome.`;
 }

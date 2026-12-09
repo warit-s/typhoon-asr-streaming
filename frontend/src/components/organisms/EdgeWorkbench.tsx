@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLenis } from "lenis/react";
-import { PauseIcon, PlayIcon, StopIcon } from "@/components/atoms/TransportIcons";
+import { MicIcon, PauseIcon, PlayIcon, StopIcon } from "@/components/atoms/TransportIcons";
 import { EdgeKeywordPanel } from "@/components/molecules/EdgeKeywordPanel";
+import { EdgeLiveCard } from "@/components/molecules/EdgeLiveCard";
 import { EdgeResultCard, type Outcome } from "@/components/molecules/EdgeResultCard";
 import { EdgeSampleCard } from "@/components/molecules/EdgeSampleCard";
 import { withBasePath } from "@/lib/asset";
@@ -19,10 +20,13 @@ import {
   type KeywordSet,
 } from "@/lib/edge/data";
 import { attachHits, correctedSpans, keywordSpans, segments } from "@/lib/edge/highlight";
+import { useLiveTranscript } from "@/lib/edge/useLiveTranscript";
 import { useRecorder } from "@/lib/edge/useRecorder";
 import { useCompact } from "@/lib/useCompact";
 
 const MAX_RECORD_SECONDS = 15;
+/** a live session stops by itself after this long */
+const MAX_LIVE_SECONDS = 300;
 const IDLE: Outcome = { phase: "idle" };
 
 interface Clip {
@@ -32,6 +36,10 @@ interface Clip {
   label: string;
   seconds: number;
   sampleId: string | null;
+}
+
+function clock(seconds: number) {
+  return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 }
 
 function failure(err: unknown): Outcome {
@@ -44,7 +52,8 @@ function failure(err: unknown): Outcome {
 /**
  * The interactive part of the 33M side demo. A clip (a tapped sample, a
  * recording or an upload) is transcribed twice, without and with the keyword
- * list, and the two transcripts are shown one above the other.
+ * list, and the two transcripts are shown one above the other. In live mode
+ * the result panel shows one running transcript of the microphone instead.
  */
 export function EdgeWorkbench() {
   const compact = useCompact();
@@ -59,12 +68,16 @@ export function EdgeWorkbench() {
   const [notice, setNotice] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
   const [playing, setPlaying] = useState(false);
+  /** what the result panel shows: the two transcripts of a clip, or the live one */
+  const [mode, setMode] = useState<"clip" | "live">("clip");
+  const [liveNotice, setLiveNotice] = useState<string | null>(null);
 
   const audioRef = useRef<HTMLAudioElement>(null);
   const stopAtRef = useRef<number | null>(null);
   const resultRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const ownUrlRef = useRef<string | null>(null);
+  const meterRef = useRef<HTMLSpanElement>(null);
   // a newer run makes the answers of an older one irrelevant
   const plainRun = useRef(0);
   const boostedRun = useRef(0);
@@ -95,13 +108,41 @@ export function EdgeWorkbench() {
     }
   }, []);
 
-  const showResult = useCallback(() => {
-    const panel = resultRef.current;
-    if (!compact || !panel) return;
-    const top = Math.max(0, panel.getBoundingClientRect().top + window.scrollY - 12);
-    if (lenis) lenis.scrollTo(top, { duration: 0.6 });
-    else window.scrollTo({ top });
-  }, [compact, lenis]);
+  // On a phone the result panel is brought to the top of the screen. On a wide
+  // screen it sits beside the samples and is left where it is, unless the
+  // caller wants all of it in view (`whole`: a live transcript grows downwards).
+  const showResult = useCallback(
+    (whole = false) => {
+      const panel = resultRef.current;
+      if (!panel) return;
+      const fromTop = panel.getBoundingClientRect().top;
+      if (!compact && !(whole && fromTop > 96)) return;
+      const top = Math.max(0, fromTop + window.scrollY - (compact ? 12 : 24));
+      if (lenis) lenis.scrollTo(top, { duration: 0.6 });
+      else window.scrollTo({ top });
+    },
+    [compact, lenis]
+  );
+
+  const live = useLiveTranscript({
+    maxSeconds: MAX_LIVE_SECONDS,
+    onNotice: setLiveNotice,
+    // drawn straight into the meter: no render per audio chunk
+    onLevel: useCallback((peak: number) => {
+      const meter = meterRef.current;
+      if (meter) meter.style.transform = `scaleX(${Math.min(1, Math.sqrt(peak) * 1.15).toFixed(3)})`;
+    }, []),
+  });
+  const { start: startLive, stop: stopLive, setKeywords: setLiveKeywords } = live;
+  const liveOn = live.status !== "idle";
+
+  const goLive = useCallback(() => {
+    setNotice(null);
+    audioRef.current?.pause();
+    setMode("live");
+    showResult(true);
+    void startLive(words); // inside the tap, so a phone lets the audio start
+  }, [showResult, startLive, words]);
 
   const play = useCallback((url: string) => {
     const audio = audioRef.current;
@@ -124,6 +165,8 @@ export function EdgeWorkbench() {
     async (sample: EdgeSample) => {
       const set = keywordSet(sample.setId);
       const url = withBasePath(sample.audio);
+      stopLive();
+      setMode("clip");
       setNotice(null);
       setSetId(set.id);
       setWords(set.words);
@@ -146,7 +189,7 @@ export function EdgeWorkbench() {
         setBoosted(IDLE);
       }
     },
-    [play, runBoosted, runPlain, showResult]
+    [play, runBoosted, runPlain, showResult, stopLive]
   );
 
   // a recording or an uploaded file: decode, bring to 16 kHz mono, run
@@ -165,6 +208,7 @@ export function EdgeWorkbench() {
           audioRef.current.src = url;
         }
         setClip({ wav: prepared.wav, url, label, seconds: prepared.seconds, sampleId: null });
+        setMode("clip");
         if (prepared.trimmed) setNotice(`Only the first ${MAX_AUDIO_SECONDS} seconds are used.`);
         void runPlain(prepared.wav);
         void runBoosted(prepared.wav, words);
@@ -195,8 +239,9 @@ export function EdgeWorkbench() {
       setWords(next);
       setSetId(fromSet ? fromSet.id : null);
       if (clip) void runBoosted(clip.wav, next);
+      setLiveKeywords(next); // a live session goes on with the new list
     },
-    [clip, runBoosted]
+    [clip, runBoosted, setLiveKeywords]
   );
 
   useEffect(
@@ -226,12 +271,42 @@ export function EdgeWorkbench() {
 
   const activeSet = setId ? keywordSet(setId) : null;
   const recording = recorder.status === "recording";
-  const busyMic = recorder.status !== "idle" || preparing;
+  const busyMic = recorder.status !== "idle" || preparing || liveOn;
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-5">
       {/* ── samples ── */}
       <section className="order-1 min-w-0 lg:col-start-1 lg:row-start-1">
+        {/* on a phone the result panel is a scroll away: offer live right here
+            (it stays while live, as the stop button, so nothing below it jumps) */}
+        <button
+          type="button"
+          disabled={recorder.status !== "idle" || preparing || live.status === "finishing"}
+          onClick={liveOn ? stopLive : goLive}
+          className="glass glass-hover mb-4 flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left active:scale-[0.99] disabled:opacity-50 lg:hidden"
+        >
+          <span
+            className={cn(
+              "grid h-9 w-9 flex-none place-items-center rounded-full text-white",
+              liveOn
+                ? "bg-bad shadow-[0_0_0_4px] shadow-bad/20"
+                : "bg-gradient-to-br from-violet to-violet-light shadow-[0_4px_16px_-4px] shadow-violet"
+            )}
+          >
+            {liveOn ? <StopIcon /> : <MicIcon size={15} />}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-[family-name:var(--font-display)] text-[15px] font-semibold text-ink">
+              {liveOn ? "Live is on" : "Go live"}
+            </span>
+            <span className="block text-[12px] text-muted">
+              {liveOn ? "Tap to stop" : "Talk, and watch it write as you speak"}
+            </span>
+          </span>
+          <span aria-hidden className="text-violet-light">
+            {liveOn ? "" : "→"}
+          </span>
+        </button>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5">
           <h2 className="flex items-center gap-2.5 font-[family-name:var(--font-display)] text-base font-semibold text-ink">
             <span className="glow-badge grid h-6 w-6 place-items-center rounded-md text-[11px] text-white">1</span>
@@ -281,31 +356,86 @@ export function EdgeWorkbench() {
         ref={resultRef}
         className="glass order-2 min-w-0 self-start rounded-2xl p-4 sm:p-5 lg:sticky lg:top-6 lg:col-start-2 lg:row-span-3 lg:row-start-1"
       >
-        <div className="mb-3.5 flex items-center gap-3">
-          <button
-            type="button"
-            disabled={!clip}
-            onClick={() => {
-              const audio = audioRef.current;
-              if (!audio || !clip) return;
-              stopAtRef.current = null;
-              if (audio.paused) void audio.play().catch(() => {});
-              else audio.pause();
-            }}
-            aria-label={playing ? "Pause" : "Play the clip"}
-            className="grid h-10 w-10 flex-none place-items-center rounded-full bg-gradient-to-br from-violet to-violet-light text-white shadow-[0_4px_16px_-4px] shadow-violet transition-transform active:scale-90 disabled:opacity-40"
-          >
-            {playing ? <PauseIcon /> : <PlayIcon />}
-          </button>
-          <div className="min-w-0 flex-1">
-            <p className="truncate font-[family-name:var(--font-display)] text-[15px] font-semibold text-ink">
-              {clip ? clip.label : "No clip yet"}
-            </p>
-            <p className="text-[12px] text-muted">
-              {clip ? `${clip.seconds.toFixed(1)} s of audio` : "Tap a sample, or record your own voice"}
-            </p>
+        {mode === "live" ? (
+          <div className="mb-3.5 flex items-center gap-3">
+            <button
+              type="button"
+              disabled={live.status === "finishing"}
+              onClick={liveOn ? stopLive : goLive}
+              aria-label={liveOn ? "Stop live transcription" : "Start live transcription"}
+              className={cn(
+                "grid h-10 w-10 flex-none place-items-center rounded-full text-white transition-transform active:scale-90 disabled:opacity-50",
+                liveOn
+                  ? "bg-bad shadow-[0_0_0_5px] shadow-bad/20"
+                  : "bg-gradient-to-br from-violet to-violet-light shadow-[0_4px_16px_-4px] shadow-violet"
+              )}
+            >
+              {liveOn ? <StopIcon /> : <MicIcon />}
+            </button>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-[family-name:var(--font-display)] text-[15px] font-semibold text-ink">
+                Live transcript
+              </p>
+              <p className="text-[12px] tabular-nums text-muted">
+                {live.status === "starting" && "Allow the microphone…"}
+                {live.status === "listening" &&
+                  `Listening · ${clock(live.elapsed)} of ${clock(MAX_LIVE_SECONDS)}`}
+                {live.status === "finishing" && "Finishing the last sentence…"}
+                {live.status === "idle" && "Stopped · tap the mic to go on"}
+              </p>
+            </div>
+            <span
+              aria-hidden
+              className={cn(
+                "h-1.5 w-16 flex-none overflow-hidden rounded-full bg-white/10 transition-opacity sm:w-24",
+                live.status === "listening" ? "opacity-100" : "opacity-0"
+              )}
+            >
+              {/* (no scale utility here: it sets the `scale` property, which would multiply the
+                  transform the level callback writes and keep the bar at zero) */}
+              <span
+                ref={meterRef}
+                style={{ transform: "scaleX(0)" }}
+                className="block h-full w-full origin-left rounded-full bg-gradient-to-r from-violet-light to-peach transition-transform duration-100"
+              />
+            </span>
           </div>
-        </div>
+        ) : (
+          <div className="mb-3.5 flex items-center gap-3">
+            <button
+              type="button"
+              disabled={!clip}
+              onClick={() => {
+                const audio = audioRef.current;
+                if (!audio || !clip) return;
+                stopAtRef.current = null;
+                if (audio.paused) void audio.play().catch(() => {});
+                else audio.pause();
+              }}
+              aria-label={playing ? "Pause" : "Play the clip"}
+              className="grid h-10 w-10 flex-none place-items-center rounded-full bg-gradient-to-br from-violet to-violet-light text-white shadow-[0_4px_16px_-4px] shadow-violet transition-transform active:scale-90 disabled:opacity-40"
+            >
+              {playing ? <PauseIcon /> : <PlayIcon />}
+            </button>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-[family-name:var(--font-display)] text-[15px] font-semibold text-ink">
+                {clip ? clip.label : "No clip yet"}
+              </p>
+              <p className="text-[12px] text-muted">
+                {clip ? `${clip.seconds.toFixed(1)} s of audio` : "Tap a sample, or go live with your voice"}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={recorder.status !== "idle" || preparing}
+              onClick={goLive}
+              className="inline-flex min-h-10 flex-none items-center gap-2 rounded-full border border-violet-light/45 bg-violet/15 px-4 py-2 text-[13px] font-semibold text-ink transition-colors hover:bg-violet/30 active:scale-95 disabled:opacity-45"
+            >
+              <MicIcon size={14} />
+              Live
+            </button>
+          </div>
+        )}
         <audio
           ref={audioRef}
           preload="none"
@@ -322,66 +452,97 @@ export function EdgeWorkbench() {
           className="hidden"
         />
 
-        <div className="flex flex-col gap-3">
-          <EdgeResultCard
-            title="Without a list"
-            tone="plain"
-            outcome={plain}
-            segments={plainSegments}
-            idleText="The plain transcript appears here."
-          />
-          <EdgeResultCard
-            title="With the list"
-            tone="boosted"
-            outcome={boosted}
-            segments={boostedSegments}
-            onTapHit={(index) => {
-              const hit = hits[index];
-              if (hit) playSpan(hit.start_s, hit.end_s);
-            }}
-            idleText={
-              words.length === 0
-                ? "The list is empty: pick a set or add a word."
-                : "The transcript steered by the list appears here."
-            }
-          >
-            {boosted.phase === "done" && (
-              <p className="mt-3 border-t border-hairline pt-2.5 text-[12px] leading-relaxed text-muted">
-                {hits.length > 0 ? (
-                  <>
-                    Heard {hits.length} of the {words.length} listed {words.length === 1 ? "word" : "words"}:{" "}
-                    {hits.map((hit, i) => (
-                      <button
-                        key={`${hit.text}-${i}`}
-                        type="button"
-                        onClick={() => playSpan(hit.start_s, hit.end_s)}
-                        className="mr-2 inline-flex items-baseline gap-1 font-[family-name:var(--font-thai)] text-pink underline decoration-pink/40 underline-offset-2 hover:decoration-pink"
-                      >
-                        {hit.text}
-                        <span className="font-[family-name:var(--font-display)] text-[10.5px] tabular-nums text-muted no-underline">
-                          {hit.start_s.toFixed(1)} s
-                        </span>
-                      </button>
-                    ))}
-                  </>
-                ) : (
-                  `None of the ${words.length} listed words was heard in this clip, so the transcript is left as it is.`
+        {mode === "live" ? (
+          <>
+            <EdgeLiveCard
+              status={live.status}
+              lines={live.lines}
+              stats={live.stats}
+              listed={words.length}
+              notice={liveNotice}
+            />
+            <div className="mt-3.5 flex flex-col gap-1.5 text-[11.5px] leading-relaxed text-muted">
+              <span className="inline-flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="font-semibold text-violet-light">abc</span>
+                  still being rewritten
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-3 w-3 rounded bg-pink/25 ring-1 ring-pink" />
+                  written as listed
+                </span>
+              </span>
+              <span className="text-faint">
+                About twice a second the model reads the whole sentence so far again, so earlier
+                words can still change. A pause makes the sentence final. Tap another keyword set
+                while you talk: it applies from the next sentence.
+              </span>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="flex flex-col gap-3">
+              <EdgeResultCard
+                title="Without a list"
+                tone="plain"
+                outcome={plain}
+                segments={plainSegments}
+                idleText="The plain transcript appears here."
+              />
+              <EdgeResultCard
+                title="With the list"
+                tone="boosted"
+                outcome={boosted}
+                segments={boostedSegments}
+                onTapHit={(index) => {
+                  const hit = hits[index];
+                  if (hit) playSpan(hit.start_s, hit.end_s);
+                }}
+                idleText={
+                  words.length === 0
+                    ? "The list is empty: pick a set or add a word."
+                    : "The transcript steered by the list appears here."
+                }
+              >
+                {boosted.phase === "done" && (
+                  <p className="mt-3 border-t border-hairline pt-2.5 text-[12px] leading-relaxed text-muted">
+                    {hits.length > 0 ? (
+                      <>
+                        Heard {hits.length} of the {words.length} listed {words.length === 1 ? "word" : "words"}:{" "}
+                        {hits.map((hit, i) => (
+                          <button
+                            key={`${hit.text}-${i}`}
+                            type="button"
+                            onClick={() => playSpan(hit.start_s, hit.end_s)}
+                            className="mr-2 inline-flex items-baseline gap-1 font-[family-name:var(--font-thai)] text-pink underline decoration-pink/40 underline-offset-2 hover:decoration-pink"
+                          >
+                            {hit.text}
+                            <span className="font-[family-name:var(--font-display)] text-[10.5px] tabular-nums text-muted no-underline">
+                              {hit.start_s.toFixed(1)} s
+                            </span>
+                          </button>
+                        ))}
+                      </>
+                    ) : (
+                      `None of the ${words.length} listed words was heard in this clip, so the transcript is left as it is.`
+                    )}
+                  </p>
                 )}
-              </p>
-            )}
-          </EdgeResultCard>
-        </div>
+              </EdgeResultCard>
+            </div>
 
-        <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11.5px] text-muted">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded bg-pink/25 ring-1 ring-pink" />
-            written as listed (tap to hear it)
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="text-bad underline decoration-bad/60 decoration-wavy underline-offset-2">abc</span>
-            what the list corrected
-          </span>
-        </div>
+            <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11.5px] text-muted">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-3 w-3 rounded bg-pink/25 ring-1 ring-pink" />
+                written as listed (tap to hear it)
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="text-bad underline decoration-bad/60 decoration-wavy underline-offset-2">abc</span>
+                what the list corrected
+              </span>
+            </div>
+          </>
+        )}
       </section>
 
       {/* ── keyword list ── */}
@@ -402,11 +563,37 @@ export function EdgeWorkbench() {
             Or use your own voice
           </h2>
           <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
-            Say something in Thai or English, up to {MAX_RECORD_SECONDS} seconds: for example the
-            sentence under the keyword list. The audio is sent to the demo server to be transcribed.
+            <span className="text-ink">Live</span> transcribes while you talk, in Thai or English,
+            and keeps correcting itself as it hears more. <span className="text-ink">Record</span>{" "}
+            (up to {MAX_RECORD_SECONDS} seconds) or upload a clip to compare it with and without
+            the list. The audio is sent to the demo server to be transcribed.
           </p>
 
           <div className="mt-4 flex flex-wrap gap-2">
+            {liveOn ? (
+              <button
+                type="button"
+                disabled={live.status === "finishing"}
+                onClick={stopLive}
+                className="inline-flex min-h-12 items-center gap-2.5 rounded-xl bg-bad/90 px-5 py-2.5 text-sm font-semibold text-white transition-transform active:scale-95 disabled:opacity-60"
+              >
+                <StopIcon />
+                Stop live
+                <span className="font-[family-name:var(--font-display)] tabular-nums opacity-90">
+                  {clock(live.elapsed)}
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={recorder.status !== "idle" || preparing}
+                onClick={goLive}
+                className="inline-flex min-h-12 items-center gap-2.5 rounded-xl bg-gradient-to-br from-violet to-violet-light px-5 py-2.5 text-sm font-semibold text-white shadow-[0_6px_20px_-8px] shadow-violet transition-transform active:scale-95 disabled:opacity-50"
+              >
+                <MicIcon size={15} />
+                Live
+              </button>
+            )}
             {recording ? (
               <button
                 type="button"
@@ -424,9 +611,9 @@ export function EdgeWorkbench() {
                 type="button"
                 disabled={busyMic}
                 onClick={startRecording}
-                className="inline-flex min-h-12 items-center gap-2.5 rounded-xl bg-gradient-to-br from-violet to-violet-light px-5 py-2.5 text-sm font-semibold text-white transition-transform active:scale-95 disabled:opacity-50"
+                className="inline-flex min-h-12 items-center gap-2.5 rounded-xl border border-hairline bg-white/[0.04] px-5 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-white/[0.08] active:scale-95 disabled:opacity-45"
               >
-                <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-white" />
+                <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-bad" />
                 {recorder.status === "starting" ? "Starting…" : preparing ? "Preparing…" : "Record"}
               </button>
             )}

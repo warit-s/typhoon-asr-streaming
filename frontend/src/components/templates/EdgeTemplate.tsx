@@ -44,7 +44,8 @@ export function EdgeTemplate() {
             One small model transcribes both languages on a CPU. Give it a list of names or rare
             words and it writes them the way you listed them, eight words or fifty, and leaves
             the transcript alone when none of them is spoken. Nothing is retrained: the list is
-            applied while decoding.
+            applied while decoding. It is fast enough to follow a microphone live, rewriting the
+            sentence as you speak.
           </p>
         </header>
 
@@ -73,7 +74,14 @@ export function EdgeTemplate() {
           <p>
             <span className="text-muted">Research preview.</span> Clear, read speech works best.
             Fast conversational speech and strong accents still produce errors, in English more
-            than in Thai. Clips are limited to 60 seconds.
+            than in Thai. Clips are limited to 60 seconds, a live session to five minutes.
+          </p>
+          <p>
+            <span className="text-muted">Live mode</span> is not the streaming of the main demo.
+            This model reads whole sentences: while you speak, the sentence so far is transcribed
+            again about twice a second, so its words can change until a pause closes it. The
+            cache-aware models of the main demo are streaming models: they read the audio once,
+            chunk by chunk, with a look-ahead as short as 80 ms.
           </p>
           <p>
             Samples: Thai clips are synthetic voices from the Thai Contextual-Biasing ASR

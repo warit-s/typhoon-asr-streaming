@@ -7,6 +7,14 @@ export const EDGE_MODEL = "edge-33m-th-en";
 /** the server refuses longer audio */
 export const MAX_AUDIO_SECONDS = 60;
 
+/**
+ * The model writes SARA AM as two code points (its tokenizer splits it); show
+ * and copy the usual single one.
+ */
+export function tidyThai(text: string): string {
+  return text.replace(/\u0E4D([\u0E48-\u0E4B]?)\u0E32/g, "$1\u0E33");
+}
+
 export interface EdgeKeywordHit {
   text: string;
   start_s: number;
@@ -63,9 +71,9 @@ export async function transcribe(
     );
   }
   return {
-    text: raw.text,
+    text: tidyThai(raw.text),
     audioSeconds: raw.audio_seconds ?? 0,
     computeMs: raw.timing_ms?.total ?? 0,
-    hits: raw.keywords ?? [],
+    hits: (raw.keywords ?? []).map((hit) => ({ ...hit, text: tidyThai(hit.text) })),
   };
 }
