@@ -34,6 +34,14 @@ LiveKit `AgentSession`. LiveKit frontends should send microphone audio as WebRTC
 media tracks and receive captions from the standard `lk.transcription` text
 stream topic.
 
+## Side demo: `/edge`
+
+A page of its own for the 33M Thai + English model (`src/app/edge`, `src/lib/edge`, the `Edge*`
+components), reached from a link in the footer so it stays out of the main story. Tap a sample,
+record or upload: the clip is transcribed twice, without and with the keyword list, by one
+`POST /v1/transcribe` each (16 kHz mono WAV made in the browser) to the engine at
+`NEXT_PUBLIC_EDGE_API_URL`. Sample clips and their licences: `public/audio/edge/README.md`.
+
 ## Deploy — GitHub Pages
 
 Pushes to `main` that touch `frontend/` trigger `.github/workflows/deploy.yml`
