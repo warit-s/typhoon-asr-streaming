@@ -4,15 +4,16 @@ import { BrandLockup } from "@/components/atoms/BrandLockup";
 import { SectionLabel } from "@/components/atoms/SectionLabel";
 import { EdgeWorkbench } from "@/components/organisms/EdgeWorkbench";
 
-// Measured on this page's own server on 9 December 2026: the held-out halves of
-// two keyword benchmarks (598 English utterances from LibriSpeech, 1,031 Thai
-// ones from the Thai Contextual-Biasing ASR Benchmark), each utterance once
-// without a list and once with its frozen list of the right words among 50
-// others. Speed is server compute per clip, one clip per core.
+// Measured on this page's own server on 11 December 2026, with the model it
+// serves since that day: the held-out halves of two keyword benchmarks (598
+// English utterances from LibriSpeech, 1,031 Thai ones from the Thai
+// Contextual-Biasing ASR Benchmark), each utterance once without a list and
+// once with its frozen list of the right words among 50 others. Speed is
+// server compute per clip, one clip per core.
 const FIGURES = [
   { k: "33M", v: "parameters, English and Thai in one model" },
-  { k: "20 → 85%", v: "English rare words written right, with a 50-word list" },
-  { k: "40 → 90%", v: "Thai names written right, with a 50-word list" },
+  { k: "24 → 88%", v: "English rare words written right, with a 50-word list" },
+  { k: "39 → 91%", v: "Thai names written right, with a 50-word list" },
   { k: "~250×", v: "real time on one CPU core (90–150× with a 50-word list)" },
 ];
 
