@@ -10,7 +10,10 @@ import {
   type LiveAsrModel,
   useRealtimeAsr,
 } from "@/lib/useRealtimeAsr";
+import { withBasePath } from "@/lib/asset";
 import { cn } from "@/lib/cn";
+import { SAMPLES } from "@/lib/data";
+import type { Sample } from "@/lib/types";
 import { useCompact } from "@/lib/useCompact";
 
 // values = demo/asr_engine.py MODELS keys; labels = the release ids shown
@@ -24,6 +27,20 @@ const MODELS: Array<{ value: LiveAsrModel; label: string }> = [
 ];
 
 const LATENCIES: LiveAsrLatency[] = [1040, 480, 80];
+
+// Sample clips are streamed with the larger model: checked on the live server
+// (14 Dec 2026, 1040 ms), it is the one that writes a clip's hard word once
+// that word is boosted. A rare Thai name needs a much stronger boost than the
+// English terms (the paper uses 5-8 for names).
+const SAMPLE_MODEL: LiveAsrModel = "typhoon-asr-streaming-nemotron-0.6b (best)";
+const NAME_BOOST = 8;
+const TERM_BOOST = 1;
+const MAX_BOOST = 8;
+const boostFor = (sample: Sample) => (sample.id.startsWith("gs") ? NAME_BOOST : TERM_BOOST);
+// Left out: the clip with the name "จิรฉัตร บัวสาย". Sent the way a browser
+// sends audio, its boost took in only a few of the trial runs at any strength,
+// and a sample offered for one tap has to show what its button says.
+const LIVE_SAMPLES = SAMPLES.filter((sample) => sample.id !== "gs00604");
 
 function fmtSeconds(value: number | null) {
   if (value === null) return "…";
@@ -41,10 +58,12 @@ export function LiveAsrPanel() {
   const [steering, setSteering] = useState(false);
   const [terms, setTerms] = useState("");
   const [alpha, setAlpha] = useState(1);
+  const [sampleId, setSampleId] = useState(LIVE_SAMPLES[0].id);
   const live = useRealtimeAsr();
   const compact = useCompact();
   const lenis = useLenis();
   const actionsRef = useRef<HTMLDivElement>(null);
+  const sampleRunRef = useRef<HTMLDivElement>(null);
 
   const busy = live.status === "connecting" || live.status === "listening" || live.status === "stopping";
   const config: LiveAsrConfig = useMemo(
@@ -54,13 +73,37 @@ export function LiveAsrPanel() {
 
   // On a phone the panels stack: bring the Start/Stop row to the top of the
   // screen so the transcript right below it is visible while speaking.
-  const startLive = () => {
-    void live.start(config);
-    const row = actionsRef.current;
+  const scrollToRow = (row: HTMLDivElement | null) => {
     if (!compact || !row) return;
     const top = Math.max(0, row.getBoundingClientRect().top + window.scrollY - 14);
     if (lenis) lenis.scrollTo(top, { duration: 0.6 });
     else window.scrollTo({ top });
+  };
+  const startLive = () => {
+    void live.start(config);
+    scrollToRow(actionsRef.current);
+  };
+
+  const sample = LIVE_SAMPLES.find((item) => item.id === sampleId) ?? LIVE_SAMPLES[0];
+
+  // One tap instead of a microphone and typed terms: stream the chosen clip,
+  // plain or with its hard word boosted. The controls above are set to what
+  // is sent, so the visitor sees what the run used and can change it after.
+  const streamSample = (boosted: boolean) => {
+    const strength = boosted ? boostFor(sample) : alpha;
+    const sampleTerms = boosted ? sample.suggest : terms;
+    setModel(SAMPLE_MODEL);
+    setSteering(boosted);
+    if (boosted) {
+      setTerms(sampleTerms);
+      setAlpha(strength);
+    }
+    void live.startClip(
+      { model: SAMPLE_MODEL, latencyMs, steering: boosted, terms: sampleTerms, alpha: strength },
+      withBasePath(sample.audio)
+    );
+    // the two run buttons to the top of a phone's screen, the transcript right under them
+    scrollToRow(sampleRunRef.current);
   };
 
   return (
@@ -156,7 +199,7 @@ export function LiveAsrPanel() {
           <input
             type="range"
             min="0"
-            max="2"
+            max={MAX_BOOST}
             step="0.1"
             value={alpha}
             disabled={busy || !steering}
@@ -200,9 +243,79 @@ export function LiveAsrPanel() {
             {live.error}
           </p>
         )}
+
       </div>
 
       <div className="glass flex flex-col rounded-2xl p-4 sm:p-6 lg:min-h-[520px]">
+        {/* No microphone, no Thai, nothing to type: a sample clip goes through the same
+            stream. It sits on top of the transcript so that the buttons and what they
+            produce are on screen together, on a phone and on a wide screen. */}
+        <div className="mb-4 border-b border-hairline pb-4 sm:mb-5">
+          <p className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+            <span className="text-xs font-semibold uppercase tracking-[0.18em] text-faint">
+              Stream a sample clip
+            </span>
+            <span className="text-xs text-muted">
+              no microphone needed: the clip is played and sent through the same live stream
+            </span>
+          </p>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {LIVE_SAMPLES.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                disabled={busy}
+                aria-pressed={item.id === sample.id}
+                onClick={() => setSampleId(item.id)}
+                className={cn(
+                  "rounded-full border px-3 py-1.5 text-[12.5px] font-semibold transition-colors disabled:opacity-50",
+                  item.id === sample.id
+                    ? "border-transparent bg-gradient-to-br from-violet to-violet-light text-white"
+                    : "border-hairline bg-white/[0.03] text-muted hover:text-ink"
+                )}
+              >
+                {item.name}{" "}
+                <span className="ml-0.5 font-normal tabular-nums opacity-70">
+                  {Math.round(item.durationS)} s
+                </span>
+              </button>
+            ))}
+          </div>
+          <div ref={sampleRunRef} className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => streamSample(false)}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-hairline bg-white/[0.04] px-4 py-2 text-sm font-semibold text-ink transition-colors hover:bg-white/[0.08] active:scale-95 disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              <span aria-hidden>▶</span>
+              Stream it
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => streamSample(true)}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-br from-violet to-violet-light px-4 py-2 text-left text-sm font-semibold text-white transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <span aria-hidden>▶</span>
+              <span>
+                Stream it, boosting{" "}
+                <span className="font-[family-name:var(--font-thai)]">“{sample.suggest}”</span>
+              </span>
+            </button>
+          </div>
+          {live.error && (
+            <p className="mt-3 rounded-xl border border-bad/30 bg-bad/10 px-3.5 py-2.5 text-[13px] leading-relaxed text-bad lg:hidden">
+              {live.error}
+            </p>
+          )}
+          <p className="mt-2.5 text-[11.5px] leading-relaxed text-faint">
+            Run both and compare how{" "}
+            <span className="font-[family-name:var(--font-thai)] text-muted">“{sample.suggest}”</span>{" "}
+            is written. Samples use the 0.6b model
+            {boostFor(sample) > TERM_BOOST && `, and a rare Thai name needs boost strength ${NAME_BOOST}`}.
+          </p>
+        </div>
         {/* phones: transcript first, the four figures as a 2x2 block under it */}
         <div className="order-2 mt-4 grid grid-cols-2 gap-2 sm:order-none sm:mt-0 sm:grid-cols-4 sm:gap-3">
           {[

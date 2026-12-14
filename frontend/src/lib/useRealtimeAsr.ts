@@ -349,6 +349,173 @@ export function useRealtimeAsr() {
     [cleanupAudio, cleanupSocket, pushEvent, reset, setLiveStatus]
   );
 
+  /**
+   * The same live session, fed by an audio clip instead of the microphone: the
+   * clip is played to the visitor and streamed to the server at real time, so
+   * the page can be tried without a microphone and without speaking Thai.
+   * The session ends by itself when the clip is over.
+   */
+  const startClip = useCallback(
+    async (config: LiveAsrConfig, clipUrl: string) => {
+      if (statusRef.current === "connecting" || statusRef.current === "listening") return;
+
+      reset();
+
+      const AudioContextImpl = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextImpl) {
+        setError("This browser cannot play the sample clip here. Open the page in Safari or Chrome.");
+        setLiveStatus("error");
+        return;
+      }
+      setLiveStatus("connecting");
+
+      // Made inside the tap itself, so a phone lets it play: there is no
+      // microphone here to vouch for a context created later.
+      const context = new AudioContextImpl();
+      contextRef.current = context;
+      void context.resume().catch(() => {});
+      // stopped, or another session started, while the clip was still loading
+      const gone = () => contextRef.current !== context || statusRef.current !== "connecting";
+
+      try {
+        const response = await fetch(clipUrl);
+        if (!response.ok) throw new Error("The sample clip could not be loaded. Try again.");
+        const bytes = await response.arrayBuffer();
+        // callback form as well: older Safari does not return a promise here
+        const clip = await new Promise<AudioBuffer>((resolve, reject) => {
+          const maybe = context.decodeAudioData(bytes, resolve, reject);
+          if (maybe && typeof maybe.then === "function") maybe.then(resolve, reject);
+        });
+        if (gone()) return;
+
+        const wsUrl = new URL(resolveWsUrl());
+        wsUrl.searchParams.set("model", config.model);
+        const ws = new WebSocket(wsUrl.toString(), "realtime");
+        wsRef.current = ws;
+
+        ws.onopen = () => {
+          if (gone()) {
+            ws.close();
+            return;
+          }
+          pushEvent("session.update");
+          ws.send(
+            JSON.stringify({
+              type: "session.update",
+              session: {
+                type: "transcription",
+                audio: {
+                  input: {
+                    format: { type: "audio/pcm", rate: TARGET_SAMPLE_RATE },
+                    transcription: {
+                      model: config.model,
+                      language: "th",
+                    },
+                    turn_detection: null,
+                  },
+                },
+                typhoon: {
+                  latency_ms: config.latencyMs,
+                  steering: config.steering,
+                  terms: splitTerms(config.terms),
+                  alpha: config.alpha,
+                },
+              },
+            })
+          );
+
+          const source = context.createBufferSource();
+          source.buffer = clip;
+          const processor = context.createScriptProcessor(4096, 1, 1);
+          const gain = context.createGain();
+          gain.gain.value = 0;
+
+          processor.onaudioprocess = (event) => {
+            if (ws.readyState !== WebSocket.OPEN || statusRef.current !== "listening") return;
+            const input = event.inputBuffer.getChannelData(0);
+            const pcm = downsample(input, context.sampleRate, TARGET_SAMPLE_RATE);
+            ws.send(
+              JSON.stringify({
+                type: "input_audio_buffer.append",
+                audio: pcm16Base64(pcm),
+              })
+            );
+          };
+
+          source.connect(processor);
+          processor.connect(gain);
+          gain.connect(context.destination);
+          source.connect(context.destination); // the visitor hears the clip
+          // the clip is over: finish like a press on Stop, once its last block has gone out
+          source.onended = () => {
+            window.setTimeout(() => {
+              if (contextRef.current === context) stop();
+            }, 400);
+          };
+
+          processorRef.current = processor;
+          gainRef.current = gain;
+          setMetrics((current) => ({ ...current, latencyMs: config.latencyMs }));
+          setLiveStatus("listening");
+          source.start();
+        };
+
+        ws.onmessage = (message) => {
+          const event = JSON.parse(message.data) as RealtimeEvent;
+          if (event.type) pushEvent(event.type);
+
+          if (event.type === "conversation.item.input_audio_transcription.delta") {
+            setTranscript((current) => event.transcript ?? `${current}${event.delta ?? ""}`);
+          }
+
+          if (event.type === "conversation.item.input_audio_transcription.completed") {
+            setTranscript(event.transcript ?? "");
+            cleanupAudio();
+            cleanupSocket();
+            setLiveStatus("idle");
+          }
+
+          if (event.type === "typhoon.metrics") {
+            setMetrics({
+              audioSeconds: event.audio_seconds ?? 0,
+              firstTokenSeconds: event.first_token_seconds ?? null,
+              rtf: event.rtf ?? null,
+              latencyMs: event.latency_ms ?? config.latencyMs,
+            });
+          }
+
+          if (event.type === "error") {
+            setError(event.error?.message || "Realtime server error.");
+            cleanupAudio();
+            cleanupSocket();
+            setLiveStatus("error");
+          }
+        };
+
+        ws.onerror = () => {
+          setError("Could not connect to the ASR WebSocket server.");
+          cleanupAudio();
+          cleanupSocket();
+          setLiveStatus("error");
+        };
+
+        ws.onclose = () => {
+          if (statusRef.current === "connecting" || statusRef.current === "listening") {
+            cleanupAudio();
+            setLiveStatus("idle");
+          }
+        };
+      } catch (err) {
+        if (contextRef.current !== context) return;
+        setError(err instanceof Error ? err.message : "The sample clip could not be streamed.");
+        cleanupAudio();
+        cleanupSocket();
+        setLiveStatus("error");
+      }
+    },
+    [cleanupAudio, cleanupSocket, pushEvent, reset, setLiveStatus, stop]
+  );
+
   return {
     status,
     transcript,
@@ -356,6 +523,7 @@ export function useRealtimeAsr() {
     metrics,
     events,
     start,
+    startClip,
     stop,
     reset,
   };

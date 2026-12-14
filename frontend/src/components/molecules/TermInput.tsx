@@ -40,9 +40,15 @@ export function TermInput({ terms, suggestion, onAdd, onRemove }: Props) {
       </div>
       <div className="flex min-h-[26px] flex-wrap items-center gap-1.5">
         {terms.length === 0 ? (
-          <span className="font-[family-name:var(--font-thai)] text-xs italic text-faint">
-            try “{suggestion}”
-          </span>
+          // one tap instead of typing the clip's hard word
+          <button
+            type="button"
+            onClick={() => onAdd(suggestion)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-violet-light/45 bg-violet/15 px-3 py-1 font-[family-name:var(--font-thai)] text-xs font-semibold text-ink transition-colors hover:bg-violet/30 active:scale-95"
+          >
+            <span aria-hidden>+</span>
+            Boost “{suggestion}”
+          </button>
         ) : (
           terms.map((t) => (
             <Chip key={t} label={t} onRemove={() => onRemove(t)} />
