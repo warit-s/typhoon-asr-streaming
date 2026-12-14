@@ -20,6 +20,11 @@ interface Props {
   idleText: string;
   /** called with the hit index when a marked stretch that has one is tapped */
   onTapHit?: (hit: number) => void;
+  /**
+   * While the clip is being played and streamed: what has been written so far.
+   * The card shows this instead of the outcome until the stream is over.
+   */
+  live?: { closed: Segment[]; open: Segment[] } | null;
   children?: React.ReactNode;
 }
 
@@ -43,9 +48,48 @@ export function EdgeResultCard({
   segments,
   idleText,
   onTapHit,
+  live = null,
   children,
 }: Props) {
   const { phase, result, error } = outcome;
+  if (live) {
+    const empty = live.closed.length === 0 && live.open.length === 0;
+    return (
+      <div className="rounded-2xl border border-violet-light/35 bg-void/35 p-4">
+        <div className="mb-2.5 flex items-center justify-between gap-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-faint">{title}</p>
+          <span className="flex-none text-[11px] font-semibold uppercase tracking-[0.12em] text-violet-light">
+            live
+          </span>
+        </div>
+        <p
+          aria-live="polite"
+          data-live="true"
+          className="min-h-[3.4em] break-words font-[family-name:var(--font-thai)] text-[17px] leading-[1.75] text-ink sm:text-lg"
+        >
+          {empty && <span className="shimmer-text text-[15px] italic">listening…</span>}
+          {live.closed.map((segment, i) => (
+            <span key={`c${i}`} className={segment.marked ? MARK[tone] : undefined}>
+              {segment.text}
+            </span>
+          ))}
+          {live.closed.length > 0 && live.open.length > 0 && " "}
+          {/* the sentence the model is still rewriting */}
+          <span className="text-violet-light">
+            {live.open.map((segment, i) => (
+              <span key={`o${i}`} className={segment.marked ? MARK[tone] : undefined}>
+                {segment.text}
+              </span>
+            ))}
+          </span>
+          <span
+            aria-hidden
+            className="ml-0.5 inline-block h-[1.1em] w-[2px] animate-[blink_1s_step-end_infinite] bg-violet-light align-[-0.18em]"
+          />
+        </p>
+      </div>
+    );
+  }
   return (
     <div
       className={cn(

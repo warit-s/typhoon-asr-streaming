@@ -20,6 +20,7 @@ import {
   type KeywordSet,
 } from "@/lib/edge/data";
 import { attachHits, correctedSpans, keywordSpans, segments } from "@/lib/edge/highlight";
+import { streamClip, wavPcm16k, type ClipStreamText } from "@/lib/edge/stream";
 import { useLiveTranscript } from "@/lib/edge/useLiveTranscript";
 import { useRecorder } from "@/lib/edge/useRecorder";
 import { useCompact } from "@/lib/useCompact";
@@ -71,6 +72,10 @@ export function EdgeWorkbench() {
   /** what the result panel shows: the two transcripts of a clip, or the live one */
   const [mode, setMode] = useState<"clip" | "live">("clip");
   const [liveNotice, setLiveNotice] = useState<string | null>(null);
+  // A tapped sample is also streamed while it plays, once without and once with
+  // the list: what those two sessions have written so far (null = not streaming).
+  const [plainStream, setPlainStream] = useState<ClipStreamText | null>(null);
+  const [boostedStream, setBoostedStream] = useState<ClipStreamText | null>(null);
 
   const audioRef = useRef<HTMLAudioElement>(null);
   const stopAtRef = useRef<number | null>(null);
@@ -78,6 +83,7 @@ export function EdgeWorkbench() {
   const fileRef = useRef<HTMLInputElement>(null);
   const ownUrlRef = useRef<string | null>(null);
   const meterRef = useRef<HTMLSpanElement>(null);
+  const stopStreamsRef = useRef<Array<() => void>>([]);
   // a newer run makes the answers of an older one irrelevant
   const plainRun = useRef(0);
   const boostedRun = useRef(0);
@@ -106,6 +112,41 @@ export function EdgeWorkbench() {
     } catch (err) {
       if (run === boostedRun.current) setBoosted(failure(err));
     }
+  }, []);
+
+  // End the two sample sessions; the cards then show the whole-clip transcripts.
+  const stopSampleStreams = useCallback(() => {
+    stopStreamsRef.current.forEach((stop) => stop());
+    stopStreamsRef.current = [];
+    setPlainStream(null);
+    setBoostedStream(null);
+  }, []);
+
+  // Play-along view of a sample: the clip goes through the engine's live mode
+  // at the pace of its playback, so the two transcripts grow while it is heard.
+  // When a session is over its card shows the whole-clip transcript, as before.
+  const streamSample = useCallback(async (wav: Blob, list: string[], url: string) => {
+    const pcm = await wavPcm16k(wav).catch(() => null);
+    if (!pcm || typeof WebSocket === "undefined") return;
+    const startedAt = performance.now();
+    const played = () => {
+      const audio = audioRef.current;
+      const sinceStart = (performance.now() - startedAt) / 1000;
+      // follow the playback while it runs; a clip that is paused, over or not
+      // playing at all (blocked sound) goes by the clock instead
+      return audio && !audio.paused && !audio.ended && audio.src.endsWith(url)
+        ? audio.currentTime
+        : sinceStart;
+    };
+    const empty: ClipStreamText = { closed: "", open: "", hits: [] };
+    const sessions: Array<() => void> = [];
+    setPlainStream(empty);
+    sessions.push(streamClip(pcm, [], played, setPlainStream, () => setPlainStream(null)));
+    if (list.length > 0) {
+      setBoostedStream(empty);
+      sessions.push(streamClip(pcm, list, played, setBoostedStream, () => setBoostedStream(null)));
+    }
+    stopStreamsRef.current = sessions;
   }, []);
 
   // On a phone the result panel is brought to the top of the screen. On a wide
@@ -138,11 +179,12 @@ export function EdgeWorkbench() {
 
   const goLive = useCallback(() => {
     setNotice(null);
+    stopSampleStreams();
     audioRef.current?.pause();
     setMode("live");
     showResult(true);
     void startLive(words); // inside the tap, so a phone lets the audio start
-  }, [showResult, startLive, words]);
+  }, [showResult, startLive, stopSampleStreams, words]);
 
   const play = useCallback((url: string) => {
     const audio = audioRef.current;
@@ -166,6 +208,7 @@ export function EdgeWorkbench() {
       const set = keywordSet(sample.setId);
       const url = withBasePath(sample.audio);
       stopLive();
+      stopSampleStreams();
       setMode("clip");
       setNotice(null);
       setSetId(set.id);
@@ -184,18 +227,20 @@ export function EdgeWorkbench() {
         setClip({ wav, url, label: sample.title, seconds: sample.seconds, sampleId: sample.id });
         void runPlain(wav);
         void runBoosted(wav, set.words);
+        void streamSample(wav, set.words, url);
       } catch (err) {
         setPlain(failure(err));
         setBoosted(IDLE);
       }
     },
-    [play, runBoosted, runPlain, showResult, stopLive]
+    [play, runBoosted, runPlain, showResult, stopLive, stopSampleStreams, streamSample]
   );
 
   // a recording or an uploaded file: decode, bring to 16 kHz mono, run
   const runOwnAudio = useCallback(
     async (source: Blob, label: string) => {
       setNotice(null);
+      stopSampleStreams();
       setPreparing(true);
       try {
         const prepared = await toWav16k(source, MAX_AUDIO_SECONDS);
@@ -219,7 +264,7 @@ export function EdgeWorkbench() {
         setPreparing(false);
       }
     },
-    [runBoosted, runPlain, showResult, words]
+    [runBoosted, runPlain, showResult, stopSampleStreams, words]
   );
 
   const recorder = useRecorder({
@@ -238,15 +283,17 @@ export function EdgeWorkbench() {
     (next: string[], fromSet: KeywordSet | null) => {
       setWords(next);
       setSetId(fromSet ? fromSet.id : null);
+      stopSampleStreams(); // they were given the list as it was
       if (clip) void runBoosted(clip.wav, next);
       setLiveKeywords(next); // a live session goes on with the new list
     },
-    [clip, runBoosted, setLiveKeywords]
+    [clip, runBoosted, setLiveKeywords, stopSampleStreams]
   );
 
   useEffect(
     () => () => {
       if (ownUrlRef.current) URL.revokeObjectURL(ownUrlRef.current);
+      stopStreamsRef.current.forEach((stop) => stop());
     },
     []
   );
@@ -268,6 +315,18 @@ export function EdgeWorkbench() {
       hits: heardHits,
     };
   }, [plain, boosted]);
+
+  // the two play-along transcripts, the listed words that were heard marked
+  const liveParts = (stream: ClipStreamText | null) => {
+    if (!stream) return null;
+    const heard = stream.hits.map((hit) => hit.text);
+    return {
+      closed: segments(stream.closed, keywordSpans(stream.closed, heard)),
+      open: segments(stream.open, keywordSpans(stream.open, heard)),
+    };
+  };
+  const plainLive = liveParts(plainStream);
+  const boostedLive = liveParts(boostedStream);
 
   const activeSet = setId ? keywordSet(setId) : null;
   const recording = recorder.status === "recording";
@@ -487,6 +546,7 @@ export function EdgeWorkbench() {
                 tone="plain"
                 outcome={plain}
                 segments={plainSegments}
+                live={plainLive}
                 idleText="The plain transcript appears here."
               />
               <EdgeResultCard
@@ -494,6 +554,7 @@ export function EdgeWorkbench() {
                 tone="boosted"
                 outcome={boosted}
                 segments={boostedSegments}
+                live={boostedLive}
                 onTapHit={(index) => {
                   const hit = hits[index];
                   if (hit) playSpan(hit.start_s, hit.end_s);
@@ -504,7 +565,7 @@ export function EdgeWorkbench() {
                     : "The transcript steered by the list appears here."
                 }
               >
-                {boosted.phase === "done" && (
+                {boosted.phase === "done" && !boostedLive && (
                   <p className="mt-3 border-t border-hairline pt-2.5 text-[12px] leading-relaxed text-muted">
                     {hits.length > 0 ? (
                       <>

@@ -1,6 +1,6 @@
 /** Pieces of the 33M demo's live mode: microphone audio as a stream of 16 kHz PCM16. */
 
-import { EDGE_API, EDGE_MODEL } from "@/lib/edge/api";
+import { EDGE_API, EDGE_MODEL, tidyThai, type EdgeKeywordHit } from "@/lib/edge/api";
 import { TARGET_RATE } from "@/lib/edge/audio";
 
 /** Address of one live session; the keyword list is fixed for the session. */
@@ -75,4 +75,145 @@ export function toPcm16(samples: Float32Array): ArrayBuffer {
     view.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
   }
   return buffer;
+}
+
+/**
+ * The samples of a 16 kHz mono PCM16 WAV file as bytes ready to stream, or
+ * null when the file is another kind of WAV (it is then not streamed).
+ */
+export async function wavPcm16k(wav: Blob): Promise<Uint8Array | null> {
+  const bytes = new Uint8Array(await wav.arrayBuffer());
+  const view = new DataView(bytes.buffer);
+  const tag = (at: number) => String.fromCharCode(bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]);
+  if (bytes.length < 44 || tag(0) !== "RIFF" || tag(8) !== "WAVE") return null;
+  let rightFormat = false;
+  for (let at = 12; at + 8 <= bytes.length; ) {
+    const id = tag(at);
+    const size = view.getUint32(at + 4, true);
+    if (id === "fmt " && at + 24 <= bytes.length) {
+      rightFormat =
+        view.getUint16(at + 8, true) === 1 && // PCM
+        view.getUint16(at + 10, true) === 1 && // mono
+        view.getUint32(at + 12, true) === TARGET_RATE &&
+        view.getUint16(at + 22, true) === 16;
+    }
+    if (id === "data") {
+      return rightFormat ? bytes.subarray(at + 8, Math.min(bytes.length, at + 8 + size)) : null;
+    }
+    at += 8 + size + (size % 2);
+  }
+  return null;
+}
+
+/** What a clip's live session has written so far. */
+export interface ClipStreamText {
+  /** the sentences a pause has closed */
+  closed: string;
+  /** the sentence still being rewritten */
+  open: string;
+  /** the listed words heard so far */
+  hits: EdgeKeywordHit[];
+}
+
+const BYTES_PER_SECOND = TARGET_RATE * 2;
+
+/**
+ * Send a clip through the engine's live mode at the pace it is being played,
+ * so its transcript grows while the visitor listens. `playedSeconds` says how
+ * far the playback is; audio is sent a little ahead of it and never faster.
+ * `onEnd(true)` follows the server's last word, `onEnd(false)` a connection
+ * that failed. The returned function ends the session early.
+ */
+export function streamClip(
+  pcm: Uint8Array,
+  keywords: string[],
+  playedSeconds: () => number,
+  onText: (text: ClipStreamText) => void,
+  onEnd: (complete: boolean) => void
+): () => void {
+  let socket: WebSocket;
+  try {
+    socket = new WebSocket(streamUrl(keywords));
+  } catch {
+    // a browser or a network that allows no WebSocket here: the caller falls
+    // back to the whole-clip transcript
+    window.setTimeout(() => onEnd(false), 0);
+    return () => {};
+  }
+  socket.binaryType = "arraybuffer";
+  const segments = new Map<number, { text: string; final: boolean; hits: EdgeKeywordHit[] }>();
+  let sent = 0;
+  let timer: number | null = null;
+  let over = false;
+
+  const finish = (complete: boolean) => {
+    if (over) return;
+    over = true;
+    if (timer !== null) window.clearInterval(timer);
+    window.clearTimeout(patience);
+    if (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING) socket.close();
+    onEnd(complete);
+  };
+  // A connection that does not open, or a server that does not answer the end
+  // of the clip, must not leave the card waiting: give up and say so.
+  let patience = window.setTimeout(() => finish(false), 6000);
+
+  socket.onopen = () => {
+    window.clearTimeout(patience);
+    timer = window.setInterval(() => {
+      if (socket.readyState !== WebSocket.OPEN) return;
+      const due = Math.min(pcm.length, Math.floor(((playedSeconds() + 0.25) * BYTES_PER_SECOND) / 2) * 2);
+      if (due > sent) {
+        socket.send(pcm.slice(sent, due));
+        sent = due;
+      }
+      if (sent >= pcm.length && timer !== null) {
+        window.clearInterval(timer);
+        timer = null;
+        socket.send(JSON.stringify({ type: "end" }));
+        patience = window.setTimeout(() => finish(false), 8000);
+      }
+    }, 100);
+  };
+
+  socket.onmessage = (message) => {
+    if (typeof message.data !== "string" || over) return;
+    let event: { type?: string; segment?: number; text?: string; keywords?: EdgeKeywordHit[] };
+    try {
+      event = JSON.parse(message.data);
+    } catch {
+      return;
+    }
+    if (event.type === "partial" || event.type === "final") {
+      segments.set(event.segment ?? 0, {
+        text: tidyThai(event.text ?? ""),
+        final: event.type === "final",
+        hits: (event.keywords ?? []).map((hit) => ({ ...hit, text: tidyThai(hit.text) })),
+      });
+      const ordered = [...segments.entries()].sort((a, b) => a[0] - b[0]).map((entry) => entry[1]);
+      onText({
+        closed: ordered
+          .filter((segment) => segment.final && segment.text.trim())
+          .map((segment) => segment.text.trim())
+          .join(" "),
+        open: ordered
+          .filter((segment) => !segment.final)
+          .map((segment) => segment.text.trim())
+          .join(" "),
+        hits: ordered.flatMap((segment) => segment.hits),
+      });
+    } else if (event.type === "done") {
+      finish(true);
+    }
+  };
+  socket.onerror = () => finish(false);
+  socket.onclose = () => finish(false);
+
+  return () => {
+    if (over) return;
+    over = true;
+    if (timer !== null) window.clearInterval(timer);
+    window.clearTimeout(patience);
+    socket.close();
+  };
 }
