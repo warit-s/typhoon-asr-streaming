@@ -42,6 +42,47 @@ const boostFor = (sample: Sample) => (sample.id.startsWith("gs") ? NAME_BOOST : 
 // and a sample offered for one tap has to show what its button says.
 const LIVE_SAMPLES = SAMPLES.filter((sample) => sample.id !== "gs00604");
 
+// the look of a "custom term" in the comparison cards (atoms/Token)
+const BOOSTED_MARK =
+  "rounded bg-pink/20 px-1 font-semibold text-pink [box-decoration-break:clone] [-webkit-box-decoration-break:clone]";
+
+const listTerms = (text: string) =>
+  text
+    .split(/[\n,]/)
+    .map((term) => term.trim())
+    .filter(Boolean);
+
+/**
+ * The transcript cut into stretches, the ones that spell a boosted term marked.
+ * Letter case and the spacing inside a term are not held against a match
+ * ("corporate" for "Corporate", "จิรฉัตรบัวสาย" for "จิรฉัตร บัวสาย").
+ */
+function markBoosted(text: string, terms: string[]): Array<{ text: string; boosted: boolean }> {
+  const patterns = terms
+    .map((term) => term.trim())
+    .filter(Boolean)
+    .sort((a, b) => b.length - a.length)
+    .map((term) =>
+      term
+        .split(/\s+/)
+        .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+        .join("\\s*")
+    );
+  if (!text || patterns.length === 0) return [{ text, boosted: false }];
+  const finder = new RegExp(patterns.join("|"), "giu");
+  const parts: Array<{ text: string; boosted: boolean }> = [];
+  let at = 0;
+  for (const match of text.matchAll(finder)) {
+    const start = match.index ?? 0;
+    if (match[0].length === 0) continue;
+    if (start > at) parts.push({ text: text.slice(at, start), boosted: false });
+    parts.push({ text: match[0], boosted: true });
+    at = start + match[0].length;
+  }
+  if (at < text.length) parts.push({ text: text.slice(at), boosted: false });
+  return parts;
+}
+
 function fmtSeconds(value: number | null) {
   if (value === null) return "…";
   return `${value.toFixed(2)} s`;
@@ -59,6 +100,8 @@ export function LiveAsrPanel() {
   const [terms, setTerms] = useState("");
   const [alpha, setAlpha] = useState(1);
   const [sampleId, setSampleId] = useState(LIVE_SAMPLES[0].id);
+  /** the terms the running (or last) session was given: marked in its transcript */
+  const [boostedTerms, setBoostedTerms] = useState<string[]>([]);
   const live = useRealtimeAsr();
   const compact = useCompact();
   const lenis = useLenis();
@@ -80,6 +123,7 @@ export function LiveAsrPanel() {
     else window.scrollTo({ top });
   };
   const startLive = () => {
+    setBoostedTerms(steering ? listTerms(terms) : []);
     void live.start(config);
     scrollToRow(actionsRef.current);
   };
@@ -94,6 +138,7 @@ export function LiveAsrPanel() {
     const sampleTerms = boosted ? sample.suggest : terms;
     setModel(SAMPLE_MODEL);
     setSteering(boosted);
+    setBoostedTerms(boosted ? listTerms(sampleTerms) : []);
     if (boosted) {
       setTerms(sampleTerms);
       setAlpha(strength);
@@ -341,7 +386,17 @@ export function LiveAsrPanel() {
             <div className="h-2 w-2 rounded-full bg-good shadow-[0_0_18px] shadow-good/70" />
           </div>
           <p className="min-h-[170px] flex-1 whitespace-pre-wrap break-words font-[family-name:var(--font-thai)] text-xl leading-relaxed text-ink sm:min-h-[260px] sm:text-2xl">
-            {live.transcript || (
+            {live.transcript ? (
+              markBoosted(live.transcript, boostedTerms).map((part, index) =>
+                part.boosted ? (
+                  <span key={index} className={BOOSTED_MARK}>
+                    {part.text}
+                  </span>
+                ) : (
+                  part.text
+                )
+              )
+            ) : (
               <span className="text-base italic text-faint">รอเสียงภาษาไทย…</span>
             )}
           </p>
