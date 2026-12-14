@@ -33,6 +33,11 @@ const LATENCIES: LiveAsrLatency[] = [1040, 480, 80];
 // that word is boosted. A rare Thai name needs a much stronger boost than the
 // English terms (the paper uses 5-8 for names).
 const SAMPLE_MODEL: LiveAsrModel = "typhoon-asr-streaming-nemotron-0.6b (best)";
+// Samples are streamed at 480 ms: the transcript then grows about twice a
+// second, a few characters at a time. At 1040 ms it came in one-second lumps
+// (a three-second clip arrived as a single block), and at 80 ms the boosted
+// words were no longer written reliably (checked on the live server).
+const SAMPLE_LATENCY: LiveAsrLatency = 480;
 const NAME_BOOST = 8;
 const TERM_BOOST = 1;
 const MAX_BOOST = 8;
@@ -137,6 +142,7 @@ export function LiveAsrPanel() {
     const strength = boosted ? boostFor(sample) : alpha;
     const sampleTerms = boosted ? sample.suggest : terms;
     setModel(SAMPLE_MODEL);
+    setLatencyMs(SAMPLE_LATENCY);
     setSteering(boosted);
     setBoostedTerms(boosted ? listTerms(sampleTerms) : []);
     if (boosted) {
@@ -144,7 +150,13 @@ export function LiveAsrPanel() {
       setAlpha(strength);
     }
     void live.startClip(
-      { model: SAMPLE_MODEL, latencyMs, steering: boosted, terms: sampleTerms, alpha: strength },
+      {
+        model: SAMPLE_MODEL,
+        latencyMs: SAMPLE_LATENCY,
+        steering: boosted,
+        terms: sampleTerms,
+        alpha: strength,
+      },
       withBasePath(sample.audio)
     );
     // the two run buttons to the top of a phone's screen, the transcript right under them
@@ -357,7 +369,7 @@ export function LiveAsrPanel() {
           <p className="mt-2.5 text-[11.5px] leading-relaxed text-faint">
             Run both and compare how{" "}
             <span className="font-[family-name:var(--font-thai)] text-muted">“{sample.suggest}”</span>{" "}
-            is written. Samples use the 0.6b model
+            is written. Samples use the 0.6b model at 480 ms
             {boostFor(sample) > TERM_BOOST && `, and a rare Thai name needs boost strength ${NAME_BOOST}`}.
           </p>
         </div>
